@@ -1,0 +1,1801 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feed</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Feed">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html5-qrcode/html5-qrcode.min.js"></script>
+    <script>
+var qrcode = function() {
+
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = new Array();
+
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
+        }
+        return modules;
+      }(_moduleCount);
+
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+
+      if (_typeNumber >= 7) {
+        setupTypeNumber(test);
+      }
+
+      if (_dataCache == null) {
+        _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      }
+
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+
+      for (var r = -1; r <= 7; r += 1) {
+
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+
+        for (var c = -1; c <= 7; c += 1) {
+
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+
+          if ( (0 <= r && r <= 6 && (c == 0 || c == 6) )
+              || (0 <= c && c <= 6 && (r == 0 || r == 6) )
+              || (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var getBestMaskPattern = function() {
+
+      var minLostPoint = 0;
+      var pattern = 0;
+
+      for (var i = 0; i < 8; i += 1) {
+
+        makeImpl(true, i);
+
+        var lostPoint = QRUtil.getLostPoint(_this);
+
+        if (i == 0 || minLostPoint > lostPoint) {
+          minLostPoint = lostPoint;
+          pattern = i;
+        }
+      }
+
+      return pattern;
+    };
+
+    var setupTimingPattern = function() {
+
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) {
+          continue;
+        }
+        _modules[r][6] = (r % 2 == 0);
+      }
+
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) {
+          continue;
+        }
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+
+      for (var i = 0; i < pos.length; i += 1) {
+
+        for (var j = 0; j < pos.length; j += 1) {
+
+          var row = pos[i];
+          var col = pos[j];
+
+          if (_modules[row][col] != null) {
+            continue;
+          }
+
+          for (var r = -2; r <= 2; r += 1) {
+
+            for (var c = -2; c <= 2; c += 1) {
+
+              if (r == -2 || r == 2 || c == -2 || c == 2
+                  || (r == 0 && c == 0) ) {
+                _modules[row + r][col + c] = true;
+              } else {
+                _modules[row + r][col + c] = false;
+              }
+            }
+          }
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 6) {
+          _modules[i][8] = mod;
+        } else if (i < 8) {
+          _modules[i + 1][8] = mod;
+        } else {
+          _modules[_moduleCount - 15 + i][8] = mod;
+        }
+      }
+
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 8) {
+          _modules[8][_moduleCount - i - 1] = mod;
+        } else if (i < 9) {
+          _modules[8][15 - i - 1 + 1] = mod;
+        } else {
+          _modules[8][15 - i - 1] = mod;
+        }
+      }
+
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+
+      var inc = -1;
+      var row = _moduleCount - 1;
+      var bitIndex = 7;
+      var byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+
+        if (col == 6) col -= 1;
+
+        while (true) {
+
+          for (var c = 0; c < 2; c += 1) {
+
+            if (_modules[row][col - c] == null) {
+
+              var dark = false;
+
+              if (byteIndex < data.length) {
+                dark = ( ( (data[byteIndex] >>> bitIndex) & 1) == 1);
+              }
+
+              var mask = maskFunc(row, col - c);
+
+              if (mask) {
+                dark = !dark;
+              }
+
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+
+              if (bitIndex == -1) {
+                byteIndex += 1;
+                bitIndex = 7;
+              }
+            }
+          }
+
+          row += inc;
+
+          if (row < 0 || _moduleCount <= row) {
+            row -= inc;
+            inc = -inc;
+            break;
+          }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+
+      var offset = 0;
+
+      var maxDcCount = 0;
+      var maxEcCount = 0;
+
+      var dcdata = new Array(rsBlocks.length);
+      var ecdata = new Array(rsBlocks.length);
+
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+
+        dcdata[r] = new Array(dcCount);
+
+        for (var i = 0; i < dcdata[r].length; i += 1) {
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        }
+        offset += dcCount;
+
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0)? modPoly.getAt(modIndex) : 0;
+        }
+      }
+
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalCodeCount += rsBlocks[i].totalCount;
+      }
+
+      var data = new Array(totalCodeCount);
+      var index = 0;
+
+      for (var i = 0; i < maxDcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < dcdata[r].length) {
+            data[index] = dcdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      for (var i = 0; i < maxEcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < ecdata[r].length) {
+            data[index] = ecdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+
+      var buffer = qrBitBuffer();
+
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+        data.write(buffer);
+      }
+
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalDataCount += rsBlocks[i].dataCount;
+      }
+
+      if (buffer.getLengthInBits() > totalDataCount * 8) {
+        throw new Error('code length overflow. ('
+          + buffer.getLengthInBits()
+          + '>'
+          + totalDataCount * 8
+          + ')');
+      }
+
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+        buffer.put(0, 4);
+      }
+
+      while (buffer.getLengthInBits() % 8 != 0) {
+        buffer.putBit(false);
+      }
+
+      while (true) {
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD0, 8);
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD1, 8);
+      }
+
+      return createBytes(buffer, rsBlocks);
+    };
+
+    _this.addData = function(data, mode) {
+
+      mode = mode || 'Byte';
+
+      var newData = null;
+
+      switch(mode) {
+      case 'Numeric' :
+        newData = qrNumber(data);
+        break;
+      case 'Alphanumeric' :
+        newData = qrAlphaNum(data);
+        break;
+      case 'Byte' :
+        newData = qr8BitByte(data);
+        break;
+      case 'Kanji' :
+        newData = qrKanji(data);
+        break;
+      default :
+        throw 'mode:' + mode;
+      }
+
+      _dataList.push(newData);
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
+        throw new Error(row + ',' + col);
+      }
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() {
+      return _moduleCount;
+    };
+
+    _this.make = function() {
+      makeImpl(false, getBestMaskPattern() );
+    };
+
+    _this.createSvgTag = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var c, mc, r, mr, qrSvg='', rect;
+
+      rect = 'l' + cellSize + ',0 0,' + cellSize +
+        ' -' + cellSize + ',0 0,-' + cellSize + 'z ';
+
+      qrSvg += '<svg';
+      qrSvg += ' width="' + size + 'px"';
+      qrSvg += ' height="' + size + 'px"';
+      qrSvg += ' xmlns="http://www.w3.org/2000/svg"';
+      qrSvg += '>';
+      qrSvg += '<rect width="100%" height="100%" fill="#ffffff"/>';
+      qrSvg += '<path d="';
+
+      for (r = 0; r < _this.getModuleCount(); r += 1) {
+        mr = r * cellSize + margin;
+        for (c = 0; c < _this.getModuleCount(); c += 1) {
+          if (_this.isDark(r, c) ) {
+            mc = c*cellSize+margin;
+            qrSvg += 'M' + mc + ',' + mr + rect;
+          }
+        }
+      }
+
+      qrSvg += '" stroke="transparent" fill="#000000"/>';
+      qrSvg += '</svg>';
+
+      return qrSvg;
+    };
+
+    return _this;
+  };
+
+  qrcode.stringToBytes = function(s) {
+    var bytes = new Array();
+    for (var i = 0; i < s.length; i += 1) {
+      var c = s.charCodeAt(i);
+      bytes.push(c & 0xff);
+    }
+    return bytes;
+  };
+
+  var QRMode = {
+    MODE_NUMBER :    1 << 0,
+    MODE_ALPHA_NUM : 1 << 1,
+    MODE_8BIT_BYTE : 1 << 2,
+    MODE_KANJI :     1 << 3
+  };
+
+  var QRErrorCorrectionLevel = {
+    L : 1,
+    M : 0,
+    Q : 3,
+    H : 2
+  };
+
+  var QRMaskPattern = {
+    PATTERN000 : 0,
+    PATTERN001 : 1,
+    PATTERN010 : 2,
+    PATTERN011 : 3,
+    PATTERN100 : 4,
+    PATTERN101 : 5,
+    PATTERN110 : 6,
+    PATTERN111 : 7
+  };
+
+  var QRUtil = function() {
+
+    var PATTERN_POSITION_TABLE = [
+      [],
+      [6, 18],
+      [6, 22],
+      [6, 26],
+      [6, 30],
+      [6, 34],
+      [6, 22, 38],
+      [6, 24, 42],
+      [6, 26, 46],
+      [6, 28, 50],
+      [6, 30, 54],
+      [6, 32, 58],
+      [6, 34, 62],
+      [6, 26, 46, 66],
+      [6, 26, 48, 70],
+      [6, 26, 50, 74],
+      [6, 30, 54, 78],
+      [6, 30, 56, 82],
+      [6, 30, 58, 86],
+      [6, 34, 62, 90],
+      [6, 28, 50, 72, 94],
+      [6, 26, 50, 74, 98],
+      [6, 30, 54, 78, 102],
+      [6, 28, 54, 80, 106],
+      [6, 32, 58, 84, 110],
+      [6, 30, 58, 86, 114],
+      [6, 34, 62, 90, 118],
+      [6, 26, 50, 74, 98, 122],
+      [6, 30, 54, 78, 102, 126],
+      [6, 26, 52, 78, 104, 130],
+      [6, 30, 56, 82, 108, 134],
+      [6, 34, 60, 86, 112, 138],
+      [6, 30, 58, 86, 114, 142],
+      [6, 34, 62, 90, 118, 146],
+      [6, 30, 54, 78, 102, 126, 150],
+      [6, 24, 50, 76, 102, 128, 154],
+      [6, 28, 54, 80, 106, 132, 158],
+      [6, 32, 58, 84, 110, 136, 162],
+      [6, 26, 54, 82, 110, 138, 166],
+      [6, 30, 58, 86, 114, 142, 170]
+    ];
+    var G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+    var G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+    var G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+
+    var _this = {};
+
+    var getBCHDigit = function(data) {
+      var digit = 0;
+      while (data != 0) {
+        digit += 1;
+        data >>>= 1;
+      }
+      return digit;
+    };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
+        d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15) ) );
+      }
+      return ( (data << 10) | d) ^ G15_MASK;
+    };
+
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
+        d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18) ) );
+      }
+      return (data << 12) | d;
+    };
+
+    _this.getPatternPosition = function(typeNumber) {
+      return PATTERN_POSITION_TABLE[typeNumber - 1];
+    };
+
+    _this.getMaskFunction = function(maskPattern) {
+
+      switch (maskPattern) {
+
+      case QRMaskPattern.PATTERN000 :
+        return function(i, j) { return (i + j) % 2 == 0; };
+      case QRMaskPattern.PATTERN001 :
+        return function(i, j) { return i % 2 == 0; };
+      case QRMaskPattern.PATTERN010 :
+        return function(i, j) { return j % 3 == 0; };
+      case QRMaskPattern.PATTERN011 :
+        return function(i, j) { return (i + j) % 3 == 0; };
+      case QRMaskPattern.PATTERN100 :
+        return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 == 0; };
+      case QRMaskPattern.PATTERN101 :
+        return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case QRMaskPattern.PATTERN110 :
+        return function(i, j) { return ( (i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case QRMaskPattern.PATTERN111 :
+        return function(i, j) { return ( (i * j) % 3 + (i + j) % 2) % 2 == 0; };
+
+      default :
+        throw new Error('bad maskPattern:' + maskPattern);
+      }
+    };
+
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) {
+        a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0) );
+      }
+      return a;
+    };
+
+    _this.getLengthInBits = function(mode, type) {
+
+      if (1 <= type && type < 10) {
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 10;
+        case QRMode.MODE_ALPHA_NUM : return 9;
+        case QRMode.MODE_8BIT_BYTE : return 8;
+        case QRMode.MODE_KANJI     : return 8;
+        default :
+          throw new Error('mode:' + mode);
+        }
+
+      } else if (type < 27) {
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 12;
+        case QRMode.MODE_ALPHA_NUM : return 11;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 10;
+        default :
+          throw new Error('mode:' + mode);
+        }
+
+      } else if (type < 41) {
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 14;
+        case QRMode.MODE_ALPHA_NUM : return 13;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 12;
+        default :
+          throw new Error('mode:' + mode);
+        }
+
+      } else {
+        throw new Error('type:' + type);
+      }
+    };
+
+    _this.getLostPoint = function(qrcode) {
+
+      var moduleCount = qrcode.getModuleCount();
+
+      var lostPoint = 0;
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount; col += 1) {
+
+          var sameCount = 0;
+          var dark = qrcode.isDark(row, col);
+
+          for (var r = -1; r <= 1; r += 1) {
+
+            if (row + r < 0 || moduleCount <= row + r) {
+              continue;
+            }
+
+            for (var c = -1; c <= 1; c += 1) {
+
+              if (col + c < 0 || moduleCount <= col + c) {
+                continue;
+              }
+
+              if (r == 0 && c == 0) {
+                continue;
+              }
+
+              if (dark == qrcode.isDark(row + r, col + c) ) {
+                sameCount += 1;
+              }
+            }
+          }
+
+          if (sameCount > 5) {
+            lostPoint += (3 + sameCount - 5);
+          }
+        }
+      };
+
+      for (var row = 0; row < moduleCount - 1; row += 1) {
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col) ) count += 1;
+          if (qrcode.isDark(row + 1, col) ) count += 1;
+          if (qrcode.isDark(row, col + 1) ) count += 1;
+          if (qrcode.isDark(row + 1, col + 1) ) count += 1;
+          if (count == 0 || count == 4) {
+            lostPoint += 3;
+          }
+        }
+      }
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount - 6; col += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row, col + 1)
+              &&  qrcode.isDark(row, col + 2)
+              &&  qrcode.isDark(row, col + 3)
+              &&  qrcode.isDark(row, col + 4)
+              && !qrcode.isDark(row, col + 5)
+              &&  qrcode.isDark(row, col + 6) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount - 6; row += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row + 1, col)
+              &&  qrcode.isDark(row + 2, col)
+              &&  qrcode.isDark(row + 3, col)
+              &&  qrcode.isDark(row + 4, col)
+              && !qrcode.isDark(row + 5, col)
+              &&  qrcode.isDark(row + 6, col) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      var darkCount = 0;
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount; row += 1) {
+          if (qrcode.isDark(row, col) ) {
+            darkCount += 1;
+          }
+        }
+      }
+
+      var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+      lostPoint += ratio * 10;
+
+      return lostPoint;
+    };
+
+    return _this;
+  }();
+
+  var QRMath = function() {
+
+    var EXP_TABLE = new Array(256);
+    var LOG_TABLE = new Array(256);
+
+    for (var i = 0; i < 8; i += 1) {
+      EXP_TABLE[i] = 1 << i;
+    }
+    for (var i = 8; i < 256; i += 1) {
+      EXP_TABLE[i] = EXP_TABLE[i - 4]
+        ^ EXP_TABLE[i - 5]
+        ^ EXP_TABLE[i - 6]
+        ^ EXP_TABLE[i - 8];
+    }
+    for (var i = 0; i < 255; i += 1) {
+      LOG_TABLE[EXP_TABLE[i] ] = i;
+    }
+
+    var _this = {};
+
+    _this.glog = function(n) {
+
+      if (n < 1) {
+        throw new Error('glog(' + n + ')');
+      }
+
+      return LOG_TABLE[n];
+    };
+
+    _this.gexp = function(n) {
+
+      while (n < 0) {
+        n += 255;
+      }
+
+      while (n >= 256) {
+        n -= 255;
+      }
+
+      return EXP_TABLE[n];
+    };
+
+    return _this;
+  }();
+
+  function qrPolynomial(num, shift) {
+
+    if (typeof num.length == 'undefined') {
+      throw new Error(num.length + '/' + shift);
+    }
+
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) {
+        offset += 1;
+      }
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) {
+        _num[i] = num[i + offset];
+      }
+      return _num;
+    }();
+
+    var _this = {};
+
+    _this.getAt = function(index) {
+      return _num[index];
+    };
+
+    _this.getLength = function() {
+      return _num.length;
+    };
+
+    _this.multiply = function(e) {
+
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        for (var j = 0; j < e.getLength(); j += 1) {
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
+        }
+      }
+
+      return qrPolynomial(num, 0);
+    };
+
+    _this.mod = function(e) {
+
+      if (_this.getLength() - e.getLength() < 0) {
+        return _this;
+      }
+
+      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
+
+      var num = new Array(_this.getLength() );
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        num[i] = _this.getAt(i);
+      }
+
+      for (var i = 0; i < e.getLength(); i += 1) {
+        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
+      }
+
+      return qrPolynomial(num, 0).mod(e);
+    };
+
+    return _this;
+  };
+
+  var QRRSBlock = function() {
+
+    var RS_BLOCK_TABLE = [
+
+      [1, 26, 19],
+      [1, 26, 16],
+      [1, 26, 13],
+      [1, 26, 9],
+
+      [1, 44, 34],
+      [1, 44, 28],
+      [1, 44, 22],
+      [1, 44, 16],
+
+      [1, 70, 55],
+      [1, 70, 44],
+      [2, 35, 17],
+      [2, 35, 13],
+
+      [1, 100, 80],
+      [2, 50, 32],
+      [2, 50, 24],
+      [4, 25, 9],
+
+      [1, 134, 108],
+      [2, 67, 43],
+      [2, 33, 15, 2, 34, 16],
+      [2, 33, 11, 2, 34, 12],
+
+      [2, 86, 68],
+      [4, 43, 27],
+      [4, 43, 19],
+      [4, 43, 15],
+
+      [2, 98, 78],
+      [4, 49, 31],
+      [2, 32, 14, 4, 33, 15],
+      [4, 39, 13, 1, 40, 14],
+
+      [2, 121, 97],
+      [2, 60, 38, 2, 61, 39],
+      [4, 40, 18, 2, 41, 19],
+      [4, 40, 14, 2, 41, 15],
+
+      [2, 146, 116],
+      [3, 58, 36, 2, 59, 37],
+      [4, 36, 16, 4, 37, 17],
+      [4, 36, 12, 4, 37, 13],
+
+      [2, 86, 68, 2, 87, 69],
+      [4, 69, 43, 1, 70, 44],
+      [6, 43, 19, 2, 44, 20],
+      [6, 43, 15, 2, 44, 16],
+
+      [4, 101, 81],
+      [1, 80, 50, 4, 81, 51],
+      [4, 50, 22, 4, 51, 23],
+      [3, 36, 12, 8, 37, 13],
+
+      [2, 116, 92, 2, 117, 93],
+      [6, 58, 36, 2, 59, 37],
+      [4, 46, 20, 6, 47, 21],
+      [7, 42, 14, 4, 43, 15],
+
+      [4, 133, 107],
+      [8, 59, 37, 1, 60, 38],
+      [8, 44, 20, 4, 45, 21],
+      [12, 33, 11, 4, 34, 12],
+
+      [3, 145, 115, 1, 146, 116],
+      [4, 64, 40, 5, 65, 41],
+      [11, 36, 16, 5, 37, 17],
+      [11, 36, 12, 5, 37, 13],
+
+      [5, 109, 87, 1, 110, 88],
+      [5, 65, 41, 5, 66, 42],
+      [5, 54, 24, 7, 55, 25],
+      [11, 36, 12, 7, 37, 13],
+
+      [5, 122, 98, 1, 123, 99],
+      [7, 73, 45, 3, 74, 46],
+      [15, 43, 19, 2, 44, 20],
+      [3, 45, 15, 13, 46, 16],
+
+      [1, 135, 107, 5, 136, 108],
+      [10, 74, 46, 1, 75, 47],
+      [1, 50, 22, 15, 51, 23],
+      [2, 42, 14, 17, 43, 15],
+
+      [5, 150, 120, 1, 151, 121],
+      [9, 69, 43, 4, 70, 44],
+      [17, 50, 22, 1, 51, 23],
+      [2, 42, 14, 19, 43, 15],
+
+      [3, 141, 113, 4, 142, 114],
+      [3, 70, 44, 11, 71, 45],
+      [17, 47, 21, 4, 48, 22],
+      [9, 39, 13, 16, 40, 14],
+
+      [3, 135, 107, 5, 136, 108],
+      [3, 67, 41, 13, 68, 42],
+      [15, 54, 24, 5, 55, 25],
+      [15, 43, 15, 10, 44, 16],
+
+      [4, 144, 116, 4, 145, 117],
+      [17, 68, 42],
+      [17, 50, 22, 6, 51, 23],
+      [19, 46, 16, 6, 47, 17],
+
+      [2, 139, 111, 7, 140, 112],
+      [17, 74, 46],
+      [7, 54, 24, 16, 55, 25],
+      [34, 37, 13],
+
+      [4, 151, 121, 5, 152, 122],
+      [4, 75, 47, 14, 76, 48],
+      [11, 54, 24, 14, 55, 25],
+      [16, 45, 15, 14, 46, 16],
+
+      [6, 147, 117, 4, 148, 118],
+      [6, 73, 45, 14, 74, 46],
+      [11, 54, 24, 16, 55, 25],
+      [30, 46, 16, 2, 47, 17],
+
+      [8, 132, 106, 4, 133, 107],
+      [8, 75, 47, 13, 76, 48],
+      [7, 54, 24, 22, 55, 25],
+      [22, 45, 15, 13, 46, 16],
+
+      [10, 142, 114, 2, 143, 115],
+      [19, 74, 46, 4, 75, 47],
+      [28, 50, 22, 6, 51, 23],
+      [33, 46, 16, 4, 47, 17],
+
+      [8, 152, 122, 4, 153, 123],
+      [22, 73, 45, 3, 74, 46],
+      [8, 53, 23, 26, 54, 24],
+      [12, 45, 15, 28, 46, 16],
+
+      [3, 147, 117, 10, 148, 118],
+      [3, 73, 45, 23, 74, 46],
+      [4, 54, 24, 31, 55, 25],
+      [11, 45, 15, 31, 46, 16],
+
+      [7, 146, 116, 7, 147, 117],
+      [21, 73, 45, 7, 74, 46],
+      [1, 53, 23, 37, 54, 24],
+      [19, 45, 15, 26, 46, 16],
+
+      [5, 145, 115, 10, 146, 116],
+      [19, 75, 47, 10, 76, 48],
+      [15, 54, 24, 25, 55, 25],
+      [23, 45, 15, 25, 46, 16],
+
+      [13, 145, 115, 3, 146, 116],
+      [2, 74, 46, 29, 75, 47],
+      [42, 54, 24, 1, 55, 25],
+      [23, 45, 15, 28, 46, 16],
+
+      [17, 145, 115],
+      [10, 74, 46, 23, 75, 47],
+      [10, 54, 24, 35, 55, 25],
+      [19, 45, 15, 35, 46, 16],
+
+      [17, 145, 115, 1, 146, 116],
+      [14, 74, 46, 21, 75, 47],
+      [29, 54, 24, 19, 55, 25],
+      [11, 45, 15, 46, 46, 16],
+
+      [13, 145, 115, 6, 146, 116],
+      [14, 74, 46, 23, 75, 47],
+      [44, 54, 24, 7, 55, 25],
+      [59, 46, 16, 1, 47, 17],
+
+      [12, 151, 121, 7, 152, 122],
+      [12, 75, 47, 26, 76, 48],
+      [39, 54, 24, 14, 55, 25],
+      [22, 45, 15, 41, 46, 16],
+
+      [6, 151, 121, 14, 152, 122],
+      [6, 75, 47, 34, 76, 48],
+      [46, 54, 24, 10, 55, 25],
+      [2, 45, 15, 64, 46, 16],
+
+      [17, 152, 122, 4, 153, 123],
+      [29, 74, 46, 14, 75, 47],
+      [49, 54, 24, 10, 55, 25],
+      [24, 45, 15, 46, 46, 16],
+
+      [4, 152, 122, 18, 153, 123],
+      [13, 74, 46, 32, 75, 47],
+      [48, 54, 24, 14, 55, 25],
+      [42, 45, 15, 32, 46, 16],
+
+      [20, 147, 117, 4, 148, 118],
+      [40, 75, 47, 7, 76, 48],
+      [43, 54, 24, 22, 55, 25],
+      [10, 45, 15, 67, 46, 16],
+
+      [19, 148, 118, 6, 149, 119],
+      [18, 75, 47, 31, 76, 48],
+      [34, 54, 24, 34, 55, 25],
+      [20, 45, 15, 61, 46, 16]
+    ];
+
+    var qrRSBlock = function(totalCount, dataCount) {
+      var _this = {};
+      _this.totalCount = totalCount;
+      _this.dataCount = dataCount;
+      return _this;
+    };
+
+    var _this = {};
+
+    var getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
+
+      switch(errorCorrectionLevel) {
+      case QRErrorCorrectionLevel.L :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+      case QRErrorCorrectionLevel.M :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+      case QRErrorCorrectionLevel.Q :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+      case QRErrorCorrectionLevel.H :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+      default :
+        return undefined;
+      }
+    };
+
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+
+      var rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
+
+      if (typeof rsBlock == 'undefined') {
+        throw new Error('bad rs block @ typeNumber:' + typeNumber +
+            '/errorCorrectionLevel:' + errorCorrectionLevel);
+      }
+
+      var length = rsBlock.length / 3;
+
+      var list = new Array();
+
+      for (var i = 0; i < length; i += 1) {
+
+        var count = rsBlock[i * 3 + 0];
+        var totalCount = rsBlock[i * 3 + 1];
+        var dataCount = rsBlock[i * 3 + 2];
+
+        for (var j = 0; j < count; j += 1) {
+          list.push(qrRSBlock(totalCount, dataCount) );
+        }
+      }
+
+      return list;
+    };
+
+    return _this;
+  }();
+
+  var qrBitBuffer = function() {
+
+    var _buffer = new Array();
+    var _length = 0;
+
+    var _this = {};
+
+    _this.getBuffer = function() {
+      return _buffer;
+    };
+
+    _this.getAt = function(index) {
+      var bufIndex = Math.floor(index / 8);
+      return ( (_buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+    };
+
+    _this.put = function(num, length) {
+      for (var i = 0; i < length; i += 1) {
+        _this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+      }
+    };
+
+    _this.getLengthInBits = function() {
+      return _length;
+    };
+
+    _this.putBit = function(bit) {
+
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) {
+        _buffer.push(0);
+      }
+
+      if (bit) {
+        _buffer[bufIndex] |= (0x80 >>> (_length % 8) );
+      }
+
+      _length += 1;
+    };
+
+    return _this;
+  };
+
+  var qrNumber = function(data) {
+
+    var _mode = QRMode.MODE_NUMBER;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _data;
+
+      var i = 0;
+
+      while (i + 2 < data.length) {
+        buffer.put(strToNum(data.substring(i, i + 3) ), 10);
+        i += 3;
+      }
+
+      if (i < data.length) {
+        if (data.length - i == 1) {
+          buffer.put(strToNum(data.substring(i, i + 1) ), 4);
+        } else if (data.length - i == 2) {
+          buffer.put(strToNum(data.substring(i, i + 2) ), 7);
+        }
+      }
+    };
+
+    var strToNum = function(s) {
+      var num = 0;
+      for (var i = 0; i < s.length; i += 1) {
+        num = num * 10 + chatToNum(s.charAt(i) );
+      }
+      return num;
+    };
+
+    var chatToNum = function(c) {
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      }
+      throw 'illegal char :' + c;
+    };
+
+    return _this;
+  };
+
+  var qrAlphaNum = function(data) {
+
+    var _mode = QRMode.MODE_ALPHA_NUM;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var s = _data;
+
+      var i = 0;
+
+      while (i + 1 < s.length) {
+        buffer.put(
+          getCode(s.charAt(i) ) * 45 +
+          getCode(s.charAt(i + 1) ), 11);
+        i += 2;
+      }
+
+      if (i < s.length) {
+        buffer.put(getCode(s.charAt(i) ), 6);
+      }
+    };
+
+    var getCode = function(c) {
+
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      } else if ('A' <= c && c <= 'Z') {
+        return c.charCodeAt(0) - 'A'.charCodeAt(0) + 10;
+      } else {
+        switch (c) {
+        case ' ' : return 36;
+        case '$' : return 37;
+        case '%' : return 38;
+        case '*' : return 39;
+        case '+' : return 40;
+        case '-' : return 41;
+        case '.' : return 42;
+        case '/' : return 43;
+        case ':' : return 44;
+        default :
+          throw 'illegal char :' + c;
+        }
+      }
+    };
+
+    return _this;
+  };
+
+  var qr8BitByte = function(data) {
+
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _data = data;
+    var _bytes = qrcode.stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _bytes.length;
+    };
+
+    _this.write = function(buffer) {
+      for (var i = 0; i < _bytes.length; i += 1) {
+        buffer.put(_bytes[i], 8);
+      }
+    };
+
+    return _this;
+  };
+
+  var qrKanji = function(data) {
+
+    var _mode = QRMode.MODE_KANJI;
+    var _data = data;
+    var _bytes = qrcode.stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return ~~(_bytes.length / 2);
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _bytes;
+
+      var i = 0;
+
+      while (i + 1 < data.length) {
+
+        var c = ( (0xff & data[i]) << 8) | (0xff & data[i + 1]);
+
+        if (0x8140 <= c && c <= 0x9FFC) {
+          c -= 0x8140;
+        } else if (0xE040 <= c && c <= 0xEBBF) {
+          c -= 0xC140;
+        } else {
+          throw 'illegal char at ' + (i + 1) + '/' + c;
+        }
+
+        c = ( (c >>> 8) & 0xff) * 0xC0 + (c & 0xff);
+
+        buffer.put(c, 13);
+
+        i += 2;
+      }
+
+      if (i < data.length) {
+        throw 'illegal char at ' + (i + 1);
+      }
+    };
+
+    return _this;
+  };
+
+  return qrcode;
+}();
+
+    </script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, sans-serif; }
+        body { background-color: #fafafa; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+
+        .phone-container {
+            width: 100%;
+            max-width: 420px;
+            height: 100vh;
+            background-color: #fff;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* ===== 인증 화면 ===== */
+        .auth-screen {
+            width: 100%; height: 100%; display: none; flex-direction: column;
+            align-items: center; justify-content: center; padding: 32px;
+        }
+        .auth-box { width: 100%; max-width: 320px; }
+        .auth-logo { text-align: center; font-size: 32px; font-weight: bold; font-style: italic; color: #262626; margin-bottom: 32px; }
+        .auth-form input {
+            width: 100%; padding: 12px 14px; margin-bottom: 10px; border: 1px solid #dbdbdb;
+            border-radius: 6px; font-size: 14px; background: #fafafa;
+        }
+        .auth-form input:focus { outline: none; border-color: #a8a8a8; }
+        .auth-btn {
+            width: 100%; padding: 12px; background: #0095f6; color: #fff; border: none;
+            border-radius: 6px; font-weight: 600; font-size: 14px; cursor: pointer; margin-top: 6px;
+        }
+        .auth-btn:hover { background: #1877c9; }
+        .auth-switch { text-align: center; margin-top: 18px; font-size: 13px; color: #262626; }
+        .auth-switch span { color: #0095f6; font-weight: 600; cursor: pointer; }
+        .auth-message { text-align: center; margin-top: 14px; font-size: 13px; color: #ed4956; min-height: 16px; }
+
+        /* ===== 앱 본체 ===== */
+        #app-screen { display: none; flex-direction: column; height: 100%; }
+
+        header {
+            height: 60px; border-bottom: 1px solid #dbdbdb; display: flex; justify-content: space-between;
+            align-items: center; padding: 0 16px; background: #fff; position: sticky; top: 0; z-index: 999;
+        }
+        header .logo { font-size: 22px; font-weight: bold; font-style: italic; color: #262626; }
+        #upload-btn { color: #0095f6; cursor: pointer; padding: 8px; display: flex; align-items: center; }
+        #upload-btn span { font-size: 30px; }
+
+        /* ===== 스토리 바 ===== */
+        .stories-bar {
+            display: flex; gap: 14px; padding: 12px 16px; overflow-x: auto;
+            border-bottom: 1px solid #efefef; background: #fff; flex-shrink: 0;
+        }
+        .stories-bar::-webkit-scrollbar { display: none; }
+        .story-item {
+            display: flex; flex-direction: column; align-items: center; gap: 4px;
+            cursor: pointer; flex-shrink: 0; width: 64px;
+        }
+        .story-ring {
+            width: 60px; height: 60px; border-radius: 50%; padding: 2.5px;
+            background: linear-gradient(45deg, #f9ce34, #ee2a7b, #6228d7);
+            display: flex; align-items: center; justify-content: center; position: relative;
+        }
+        .story-ring.add-ring { background: #dbdbdb; }
+        .story-avatar { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid #fff; }
+        .add-icon {
+            position: absolute; bottom: -2px; right: -2px; color: #0095f6; background: #fff;
+            border-radius: 50%; font-size: 20px !important;
+        }
+        .story-username { font-size: 11px; color: #262626; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        main { flex: 1; overflow-y: auto; padding-bottom: 60px; }
+
+        .post { border-bottom: 8px solid #f0f0f0; background: #fff; }
+        .post-header { display: flex; align-items: center; padding: 12px 16px; }
+        .post-avatar { width: 32px; height: 32px; border-radius: 50%; margin-right: 10px; object-fit: cover; }
+        .post-username { font-size: 14px; font-weight: 600; }
+        .follow-btn {
+            margin-left: auto; background: none; border: none; color: #0095f6;
+            font-weight: 600; font-size: 13px; cursor: pointer; padding: 4px 8px;
+        }
+        .follow-btn[data-following="true"] { color: #262626; }
+        .post-image { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background:#f5f5f5; }
+        .post-actions { padding: 12px 16px 8px 16px; display: flex; gap: 16px; }
+        .post-actions span { font-size: 26px; cursor: pointer; transition: transform 0.1s ease; }
+        .post-actions span:active { transform: scale(1.2); }
+        .post-content { padding: 0 16px 16px 16px; font-size: 14px; line-height: 1.4; }
+        .likes { font-weight: 600; margin-bottom: 6px; display: block; }
+
+        .view-comments { color: #8e8e8e; font-size: 13px; margin-top: 4px; cursor: pointer; }
+        .comments-section { margin-top: 8px; }
+        .comments-list { max-height: 160px; overflow-y: auto; }
+        .comment-item { font-size: 13px; margin-bottom: 6px; line-height: 1.4; }
+        .comment-input-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; border-top: 1px solid #efefef; padding-top: 8px; }
+        .comment-input { flex: 1; border: none; padding: 6px 0; font-size: 13px; outline: none; background: transparent; }
+        .comment-submit-btn { color: #0095f6; background: none; border: none; font-weight: 600; font-size: 13px; cursor: pointer; }
+
+        nav.bottom-nav {
+            position: absolute; bottom: 0; width: 100%; height: 55px; background: #fff;
+            border-top: 1px solid #dbdbdb; display: flex; justify-content: space-around; align-items: center; z-index: 10;
+        }
+        .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #262626; flex: 1; height: 100%; cursor: pointer; border: none; background: none; }
+        .nav-item span { font-size: 28px; }
+
+        /* ===== 업로드 모달 (게시물 / 스토리 공통) ===== */
+        .modal-overlay {
+            position: absolute; inset: 0; background: rgba(0,0,0,0.4); z-index: 1500;
+            display: none; align-items: flex-end; justify-content: center;
+        }
+        .modal-box { width: 100%; max-height: 88%; background: #fff; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; overflow: hidden; }
+        .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #efefef; }
+        .modal-title { font-weight: 600; font-size: 15px; }
+        .modal-close-btn { cursor: pointer; color: #262626; }
+        .modal-post-btn { background: none; border: none; color: #0095f6; font-weight: 600; font-size: 14px; cursor: pointer; }
+        .modal-post-btn:disabled { color: #b2dffc; cursor: default; }
+        .modal-body { padding: 16px; overflow-y: auto; }
+        .image-preview-area {
+            width: 100%; aspect-ratio: 1/1; background: #fafafa; border: 2px dashed #dbdbdb; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; margin-bottom: 12px;
+        }
+        .image-select-label { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #8e8e8e; cursor: pointer; }
+        .preview-img { width: 100%; height: 100%; object-fit: cover; }
+        .change-photo-btn { position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,0.6); color: #fff; font-size: 12px; padding: 6px 10px; border-radius: 20px; cursor: pointer; }
+        .caption-textarea { width: 100%; min-height: 70px; border: 1px solid #dbdbdb; border-radius: 8px; padding: 10px; font-size: 14px; resize: none; font-family: inherit; }
+        .story-preview-area { aspect-ratio: 9/16; }
+        .story-preview-img { object-fit: contain; background:#000; }
+
+        /* ===== 스토리 뷰어 ===== */
+        .story-viewer { position: absolute; inset: 0; background: #000; z-index: 2000; display: none; flex-direction: column; }
+        .story-progress-bars { display: flex; gap: 4px; padding: 8px 8px 0 8px; }
+        .story-progress-track { flex: 1; height: 2.5px; background: rgba(255,255,255,0.35); border-radius: 2px; overflow: hidden; }
+        .story-progress-fill { height: 100%; width: 0%; background: #fff; }
+        .story-viewer-header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+        .story-viewer-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+        .story-viewer-username { color: #fff; font-size: 14px; font-weight: 600; flex: 1; }
+        .story-close-btn { color: #fff; cursor: pointer; }
+        .story-viewer-image { flex: 1; width: 100%; object-fit: contain; background: #000; min-height: 0; }
+        .story-viewer-nav { position: absolute; top: 60px; bottom: 0; left: 0; right: 0; display: flex; }
+        .story-nav-prev, .story-nav-next { flex: 1; }
+
+        /* ===== 프로필 화면 ===== */
+        .profile-screen { position: absolute; inset: 0; background: #fff; z-index: 1800; display: none; flex-direction: column; }
+        .profile-header { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid #efefef; flex-shrink: 0; }
+        .profile-back-btn { cursor: pointer; color: #262626; }
+        .profile-header-title { font-weight: 600; font-size: 16px; }
+        .profile-body { flex: 1; overflow-y: auto; padding: 28px 20px; display: flex; flex-direction: column; align-items: center; }
+        .profile-avatar-wrap { position: relative; width: 100px; height: 100px; margin-bottom: 10px; }
+        .profile-avatar-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #f0f0f0; }
+        .avatar-edit-btn {
+            position: absolute; bottom: 0; right: 0; background: #0095f6; color: #fff; width: 30px; height: 30px;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 2px solid #fff;
+        }
+        .avatar-edit-btn .material-icons { font-size: 16px; }
+        .profile-field { width: 100%; max-width: 320px; margin-top: 22px; }
+        .profile-field-label { font-size: 12px; color: #8e8e8e; margin-bottom: 6px; display: block; }
+        .profile-field-row { display: flex; gap: 8px; }
+        .profile-nickname-input { flex: 1; padding: 10px 12px; border: 1px solid #dbdbdb; border-radius: 6px; font-size: 14px; }
+        .profile-save-btn { padding: 0 14px; background: #0095f6; color: #fff; border: none; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; }
+        .profile-save-btn:disabled { background: #b2dffc; cursor: default; }
+        .logout-btn { margin-top: 36px; width: 100%; max-width: 320px; padding: 12px; background: #fff; color: #ed4956; border: 1px solid #dbdbdb; border-radius: 6px; font-weight: 600; font-size: 14px; cursor: pointer; }
+
+        /* ===== QR 코드 ===== */
+        .profile-qr-actions { display: flex; gap: 10px; margin-top: 24px; width: 100%; max-width: 320px; }
+        .qr-action-btn {
+            flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px;
+            border: 1px solid #dbdbdb; border-radius: 8px; background: #fafafa; cursor: pointer; font-size: 12px; color: #262626;
+        }
+        .qr-action-btn .material-icons { font-size: 26px; color: #0095f6; }
+        .qr-modal-box { max-height: 92%; }
+        .qr-modal-body { display: flex; flex-direction: column; align-items: center; padding: 24px 16px; }
+        .qr-username { font-weight: 600; margin-top: 14px; font-size: 15px; }
+        .qr-hint { font-size: 12px; color: #8e8e8e; text-align: center; margin-top: 8px; line-height: 1.5; }
+        #qr-reader { border-radius: 8px; overflow: hidden; width: 100%; }
+        .qr-result-avatar { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; margin: 8px auto 12px; display: block; background: #f0f0f0; }
+        .qr-result-username { font-weight: 600; text-align: center; margin-bottom: 14px; font-size: 15px; }
+        #my-qr-modal, #qr-scan-modal, #follow-list-modal, #dm-new-modal { z-index: 1900; }
+        #chat-thread-screen { z-index: 1950; }
+
+        /* ===== 팔로워/팔로잉 ===== */
+        .profile-stats { display: flex; gap: 36px; margin-top: 14px; }
+        .profile-stat-item { display: flex; flex-direction: column; align-items: center; background: none; border: none; cursor: pointer; }
+        .profile-stat-count { font-weight: 700; font-size: 16px; color: #262626; }
+        .profile-stat-label { font-size: 12px; color: #8e8e8e; margin-top: 2px; }
+        .follow-list-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f5f5f5; }
+        .follow-list-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: #f0f0f0; }
+        .follow-list-username { flex: 1; font-size: 14px; font-weight: 600; }
+        .follow-list-follow-btn { background: none; border: 1px solid #dbdbdb; border-radius: 6px; padding: 6px 12px; font-size: 13px; font-weight: 600; color: #0095f6; cursor: pointer; }
+        .follow-list-follow-btn[data-following="true"] { color: #262626; }
+
+        /* ===== DM ===== */
+        #dm-inbox-screen .profile-header, #chat-thread-screen .profile-header { justify-content: flex-start; }
+        .dm-new-btn { margin-left: auto; cursor: pointer; color: #262626; }
+        .dm-conv-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; border-bottom: 1px solid #f5f5f5; }
+        .dm-conv-avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: #f0f0f0; }
+        .dm-conv-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        .dm-conv-username { font-size: 14px; font-weight: 600; }
+        .dm-conv-preview { font-size: 13px; color: #8e8e8e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .dm-recipient-item { cursor: pointer; }
+        .chat-partner-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+        .chat-messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+        .chat-bubble { max-width: 72%; padding: 9px 13px; border-radius: 18px; font-size: 14px; line-height: 1.4; word-break: break-word; }
+        .chat-bubble.mine { align-self: flex-end; background: #0095f6; color: #fff; border-bottom-right-radius: 4px; }
+        .chat-bubble.theirs { align-self: flex-start; background: #f0f0f0; color: #262626; border-bottom-left-radius: 4px; }
+        .chat-input-row { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid #efefef; flex-shrink: 0; }
+        .chat-input { flex: 1; border: 1px solid #dbdbdb; border-radius: 20px; padding: 10px 14px; font-size: 14px; outline: none; }
+        .chat-send-btn { background: #0095f6; color: #fff; border: none; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+        .chat-send-btn .material-icons { font-size: 18px; }
+
+        /* ===== 카드뉴스(여러 장 이미지) ===== */
+        .post-carousel { position: relative; }
+        .post-carousel-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
+        .post-carousel-track::-webkit-scrollbar { display: none; }
+        .post-carousel-track .post-image { flex: 0 0 100%; scroll-snap-align: start; }
+        .post-carousel-dots { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 5px; }
+        .post-carousel-dots .dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.5); }
+        .post-carousel-dots .dot.active { background: #fff; }
+        .image-preview-area.has-images { align-items: stretch; justify-content: flex-start; aspect-ratio: unset; min-height: auto; padding: 12px; }
+        .post-image-thumbs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+        .post-image-thumb-item { position: relative; width: 80px; height: 80px; flex-shrink: 0; border-radius: 8px; overflow: hidden; }
+        .post-image-thumb-item img { width: 100%; height: 100%; object-fit: cover; }
+        .thumb-remove-btn { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,0.6); color: #fff; border-radius: 50%; font-size: 14px !important; padding: 2px; cursor: pointer; }
+        .add-more-photo-btn { display: inline-block; margin-top: 10px; padding: 8px 14px; border: 1px dashed #dbdbdb; border-radius: 8px; font-size: 13px; color: #8e8e8e; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="phone-container">
+
+    <!-- 로그인/회원가입 화면 -->
+    <div id="auth-screen" class="auth-screen">
+        <div class="auth-box">
+            <h1 class="auth-logo">Feed</h1>
+            <div id="login-form" class="auth-form">
+                <input type="email" id="login-email" placeholder="이메일">
+                <input type="password" id="login-password" placeholder="비밀번호">
+                <button id="login-btn" class="auth-btn">로그인</button>
+                <p class="auth-switch">계정이 없으신가요? <span id="show-signup">회원가입</span></p>
+            </div>
+            <div id="signup-form" class="auth-form" style="display:none;">
+                <input type="text" id="signup-username" placeholder="사용자 이름">
+                <input type="email" id="signup-email" placeholder="이메일">
+                <input type="password" id="signup-password" placeholder="비밀번호 (6자 이상)">
+                <button id="signup-btn" class="auth-btn">회원가입</button>
+                <p class="auth-switch">이미 계정이 있으신가요? <span id="show-login">로그인</span></p>
+            </div>
+            <p id="auth-message" class="auth-message"></p>
+        </div>
+    </div>
+
+    <!-- 앱 본체 -->
+    <div id="app-screen">
+        <header>
+            <div class="logo">Feed</div>
+            <div id="upload-btn" title="업로드"><span class="material-icons">add_box</span></div>
+        </header>
+
+        <div class="stories-bar" id="stories-bar"></div>
+
+        <main id="feed-container">
+            <p style="text-align: center; padding: 20px; color: #8e8e8e;">게시물을 불러오는 중...</p>
+        </main>
+
+        <nav class="bottom-nav">
+            <button class="nav-item" title="홈"><span class="material-icons">home</span></button>
+            <button class="nav-item" id="dm-nav-btn" title="메시지"><span class="material-icons">forum</span></button>
+            <button class="nav-item" id="profile-btn" title="프로필"><span class="material-icons">account_circle</span></button>
+        </nav>
+
+        <!-- 게시물 업로드 모달 -->
+        <div id="upload-modal" class="modal-overlay">
+            <div class="modal-box">
+                <div class="modal-header">
+                    <span class="material-icons modal-close-btn" id="upload-modal-close">close</span>
+                    <span class="modal-title">새 게시물</span>
+                    <button id="post-submit-btn" class="modal-post-btn" disabled>공유</button>
+                </div>
+                <div class="modal-body">
+                    <input type="file" id="post-image-input" accept="image/*" multiple style="display:none;">
+                    <div id="image-preview-area" class="image-preview-area">
+                        <label for="post-image-input" class="image-select-label">
+                            <span class="material-icons" style="font-size:48px;">add_photo_alternate</span>
+                            <p>사진을 선택하세요 (여러 장 가능)</p>
+                        </label>
+                    </div>
+                    <textarea id="post-caption-input" class="caption-textarea" placeholder="문구 입력..."></textarea>
+                    <p id="upload-message" class="auth-message"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 스토리 업로드 모달 -->
+        <input type="file" id="story-image-input" accept="image/*" style="display:none;">
+        <div id="story-upload-modal" class="modal-overlay">
+            <div class="modal-box">
+                <div class="modal-header">
+                    <span class="material-icons modal-close-btn" id="story-upload-close">close</span>
+                    <span class="modal-title">새 스토리</span>
+                    <button id="story-submit-btn" class="modal-post-btn">공유</button>
+                </div>
+                <div class="modal-body">
+                    <div id="story-preview-area" class="image-preview-area story-preview-area"></div>
+                    <p id="story-upload-message" class="auth-message"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 스토리 뷰어 -->
+        <div id="story-viewer" class="story-viewer">
+            <div class="story-progress-bars" id="story-progress-bars"></div>
+            <div class="story-viewer-header">
+                <img class="story-viewer-avatar" id="story-viewer-avatar">
+                <span class="story-viewer-username" id="story-viewer-username"></span>
+                <span class="material-icons story-close-btn" id="story-close-btn">close</span>
+            </div>
+            <img id="story-viewer-image" class="story-viewer-image">
+            <div class="story-viewer-nav">
+                <div class="story-nav-prev" id="story-nav-prev"></div>
+                <div class="story-nav-next" id="story-nav-next"></div>
+            </div>
+        </div>
+
+        <!-- DM 인박스 화면 -->
+        <div id="dm-inbox-screen" class="profile-screen">
+            <div class="profile-header">
+                <span class="material-icons profile-back-btn" id="dm-inbox-back-btn">arrow_back</span>
+                <span class="profile-header-title">메시지</span>
+                <span class="material-icons dm-new-btn" id="dm-new-btn">edit_square</span>
+            </div>
+            <div id="dm-conversation-list" style="flex:1; overflow-y:auto;"></div>
+        </div>
+
+        <!-- 새 메시지 (받는 사람 선택) 모달 -->
+        <div id="dm-new-modal" class="modal-overlay">
+            <div class="modal-box">
+                <div class="modal-header">
+                    <span class="material-icons modal-close-btn" id="dm-new-close">close</span>
+                    <span class="modal-title">새 메시지</span>
+                    <span style="width:24px;"></span>
+                </div>
+                <div class="modal-body">
+                    <div id="dm-recipient-list"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 채팅 화면 -->
+        <div id="chat-thread-screen" class="profile-screen">
+            <div class="profile-header">
+                <span class="material-icons profile-back-btn" id="chat-back-btn">arrow_back</span>
+                <img id="chat-partner-avatar" class="chat-partner-avatar">
+                <span class="profile-header-title" id="chat-partner-username"></span>
+            </div>
+            <div id="chat-messages" class="chat-messages"></div>
+            <div class="chat-input-row">
+                <input type="text" id="chat-input" class="chat-input" placeholder="메시지 보내기...">
+                <button id="chat-send-btn" class="chat-send-btn"><span class="material-icons">send</span></button>
+            </div>
+        </div>
+
+        <!-- 프로필 화면 -->
+        <div id="profile-screen" class="profile-screen">
+            <div class="profile-header">
+                <span class="material-icons profile-back-btn" id="profile-back-btn">arrow_back</span>
+                <span class="profile-header-title">프로필</span>
+            </div>
+            <div class="profile-body">
+                <div class="profile-avatar-wrap">
+                    <img id="profile-avatar-img" class="profile-avatar-img" src="">
+                    <label for="avatar-file-input" class="avatar-edit-btn"><span class="material-icons">photo_camera</span></label>
+                    <input type="file" id="avatar-file-input" accept="image/*" style="display:none;">
+                </div>
+                <p id="avatar-upload-status" class="auth-message"></p>
+
+                <div class="profile-stats">
+                    <button class="profile-stat-item" id="followers-stat-btn">
+                        <span class="profile-stat-count" id="followers-count">0</span>
+                        <span class="profile-stat-label">팔로워</span>
+                    </button>
+                    <button class="profile-stat-item" id="following-stat-btn">
+                        <span class="profile-stat-count" id="following-count">0</span>
+                        <span class="profile-stat-label">팔로잉</span>
+                    </button>
+                </div>
+
+                <div class="profile-field">
+                    <label class="profile-field-label">닉네임</label>
+                    <div class="profile-field-row">
+                        <input type="text" id="nickname-input" class="profile-nickname-input">
+                        <button id="nickname-save-btn" class="profile-save-btn" disabled>저장</button>
+                    </div>
+                    <p id="nickname-status" class="auth-message"></p>
+                </div>
+
+                <div class="profile-qr-actions">
+                    <button id="show-my-qr-btn" class="qr-action-btn"><span class="material-icons">qr_code_2</span>내 QR 코드</button>
+                    <button id="scan-qr-btn" class="qr-action-btn"><span class="material-icons">qr_code_scanner</span>QR 스캔</button>
+                </div>
+
+                <button id="logout-btn" class="logout-btn">로그아웃</button>
+            </div>
+        </div>
+
+        <!-- 팔로워/팔로잉 목록 모달 -->
+        <div id="follow-list-modal" class="modal-overlay">
+            <div class="modal-box">
+                <div class="modal-header">
+                    <span class="material-icons modal-close-btn" id="follow-list-close">close</span>
+                    <span class="modal-title" id="follow-list-title">팔로워</span>
+                    <span style="width:24px;"></span>
+                </div>
+                <div class="modal-body">
+                    <div id="follow-list-content"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 내 QR 코드 모달 -->
+        <div id="my-qr-modal" class="modal-overlay">
+            <div class="modal-box qr-modal-box">
+                <div class="modal-header">
+                    <span class="material-icons modal-close-btn" id="my-qr-close">close</span>
+                    <span class="modal-title">내 QR 코드</span>
+                    <span style="width:24px;"></span>
+                </div>
+                <div class="modal-body qr-modal-body">
+                    <div id="my-qr-canvas-wrap"></div>
+                    <p id="my-qr-username" class="qr-username"></p>
+                    <p class="qr-hint">친구에게 이 QR코드를 보여주고<br>스캔하게 하면 자동으로 팔로우할 수 있어요</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- QR 스캔 모달 -->
+        <div id="qr-scan-modal" class="modal-overlay">
+            <div class="modal-box qr-modal-box">
+                <div class="modal-header">
+                    <span class="material-icons modal-close-btn" id="qr-scan-close">close</span>
+                    <span class="modal-title">QR 코드 스캔</span>
+                    <span style="width:24px;"></span>
+                </div>
+                <div class="modal-body">
+                    <div id="qr-reader"></div>
+                    <p id="qr-scan-status" class="auth-message"></p>
+                    <div id="qr-scan-result" style="display:none;">
+                        <img id="qr-result-avatar" class="qr-result-avatar">
+                        <p id="qr-result-username" class="qr-result-username"></p>
+                        <button id="qr-result-follow-btn" class="auth-btn" style="max-width:220px; margin:0 auto; display:block;">팔로우</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>function a0_0x1d8c(_0x5020cc,_0x126aaf){_0x5020cc=_0x5020cc-0xe3;const _0x4d787c=a0_0x4d78();let _0x1d8c58=_0x4d787c[_0x5020cc];if(a0_0x1d8c['LmqeTw']===undefined){var _0x339c3d=function(_0x5b31d8){const _0x16d8ad='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/=';let _0x148554='',_0x4f5950='';for(let _0x1f3fee=0x0,_0x456f5b,_0x42c4e5,_0x4e0872=0x0;_0x42c4e5=_0x5b31d8['charAt'](_0x4e0872++);~_0x42c4e5&&(_0x456f5b=_0x1f3fee%0x4?_0x456f5b*0x40+_0x42c4e5:_0x42c4e5,_0x1f3fee++%0x4)?_0x148554+=String['fromCharCode'](0xff&_0x456f5b>>(-0x2*_0x1f3fee&0x6)):0x0){_0x42c4e5=_0x16d8ad['indexOf'](_0x42c4e5);}for(let _0x38c55b=0x0,_0x2018fa=_0x148554['length'];_0x38c55b<_0x2018fa;_0x38c55b++){_0x4f5950+='%'+('00'+_0x148554['charCodeAt'](_0x38c55b)['toString'](0x10))['slice'](-0x2);}return decodeURIComponent(_0x4f5950);};a0_0x1d8c['Xqzcum']=_0x339c3d,a0_0x1d8c['ceWOXQ']={},a0_0x1d8c['LmqeTw']=!![];}const _0x10f352=_0x4d787c[0x0],_0x1160c8=_0x5020cc+_0x10f352,_0x407313=a0_0x1d8c['ceWOXQ'][_0x1160c8];return!_0x407313?(_0x1d8c58=a0_0x1d8c['Xqzcum'](_0x1d8c58),a0_0x1d8c['ceWOXQ'][_0x1160c8]=_0x1d8c58):_0x1d8c58=_0x407313,_0x1d8c58;}const a0_0x2dfd12=a0_0x1d8c;(function(_0x60201f,_0x1b3dea){const _0x500425=a0_0x1d8c,_0x61bb18=_0x60201f();while(!![]){try{const _0x196369=-parseInt(_0x500425(0x134))/0x1*(parseInt(_0x500425(0x206))/0x2)+parseInt(_0x500425(0x1bb))/0x3*(-parseInt(_0x500425(0x119))/0x4)+parseInt(_0x500425(0x1a2))/0x5+-parseInt(_0x500425(0x1e0))/0x6*(parseInt(_0x500425(0x107))/0x7)+parseInt(_0x500425(0x1f5))/0x8+-parseInt(_0x500425(0x19b))/0x9+parseInt(_0x500425(0x1c4))/0xa*(parseInt(_0x500425(0x122))/0xb);if(_0x196369===_0x1b3dea)break;else _0x61bb18['push'](_0x61bb18['shift']());}catch(_0x5099dc){_0x61bb18['push'](_0x61bb18['shift']());}}}(a0_0x4d78,0x46949));const SUPABASE_URL='https://weymmzowjugupxsxmsxl.supabase.co',SUPABASE_KEY=a0_0x2dfd12(0x19e),supabaseClient=supabase[a0_0x2dfd12(0x10c)](SUPABASE_URL,SUPABASE_KEY);let currentUser=null,followingSet=new Set();const feedContainer=document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x1b4));function a0_0x4d78(){const _0x12636f=['lhjLy2vPDMvYx2LKlMvXlG','iIbKyxrHlwzVBgXVD2LUzZ0I','pgrPDIbJBgfZCZ0IC3rVCNKTChjVz3jLC3mTDhjHy2SIpJXKAxyGy2XHC3m9iNn0B3j5lxbYB2DYzxnZlwzPBgWIigLKpsjWCM9NCMvZCY1MAwXSlq','64Uj64sK7j6e7j20ioUZGoQYVEUqMoYxIoYkTEUlIoUlPc4','C2vSzwn0','zM9SBg93zxjZ','y2XVC2vZDa','mJG2odG3quvpALnN','zMLSzxm','CgfYDg5LCKLK','y2HHDc1TzxnZywDLCW','lMzVBgXVDY1SAxn0lwzVBgXVDY1IDg4','cIaGicaGicaGicaGicaGicaGicaGicaGidWVzgL2pGOGicaGicaGicaGicaGicaGicaGicaGpc9KAxy+','zM9SBg93lwXPC3qTBw9KywW','Ahr0Chm6lY9WAwnZDw0UCgHVDg9ZlZiWmc8Ymda/CMfUzg9Tpq','zMfSC2u','DgfYz2v0vxnLCG','Aw1Hz2vFDxjS','A2v5CW','BwvZC2fNzxm','zMf2B3jPDgvFyM9YzgvY','ywrK','yw5KkhnLBMrLCL9Pzc5LCs4','C2nHBI1XCI1IDg4','BxKTCxiTBw9KywW','DxbKyxrLvxnLCG','66Mu7iUC7kEaioYGHoYgOsdSI6tTJkG6ia','zgf0yxnLDa','Aw5Zzxj0','yxzHDgfYlwzPBguTAw5WDxq','iZi2mJyYnG','su5trvju','DMfSDwu','Dg9Nz2XL','ChvZAa','C2LNBNvWlwzVCM0','zg0TCMvJAxbPzw50lwXPC3q','BwfRzq','ChjVz3jLC3mTzMLSBc0','C3rVCNKTChjLDMLLDY1HCMvH','Ahr0Chm6lY9WAwnZDw0UCgHVDg9ZlZeWmc8Xmda/CMfUzg9Tpq','7jEf66gC65oCioYlPo2mQdOG','DgfYz2v0','cIaGicaGicaGicaGicaGica8zgL2ignSyxnZpsjZDg9YEs1PDgvTiIbKyxrHlxn0B3j5lxvZzxiTAw5KzxG9iG','yxzHDgfYvxjS','zg0TBMv3lwnSB3nL','CMvJzwL2zxjFAwq','lNbVC3q','C2LNBNvWlwj0BG','BxKTCxiTy2XVC2u','CxiTC2nHBI1JBg9Zzq','phaGC3r5Bgu9iNrLEhqTywXPz246y2vUDgvYoYbWywrKAw5NoJmWChG7ignVBg9YoInHywe7iJ7RQlZSOiaGuviG7l2u65oC66gCioY5NoQ1RoULVcdTJjtROzZSMRdTLBtRS7tSHlJSMPqHpc9WpG','7jEf66gC65oCioYKKs4UlG','C3rVCNKTAw1Hz2uTAw5WDxq','yxv0Aa','C2LNBKLUv2L0AfbHC3n3B3jK','pc9ZCgfUpGOGicaGicaGicaGicaGicaGicaGidWVzgL2pGOGicaGicaGicaGicaGicaGpc9KAxy+','Aw1Hz2vFDxjSCW','y29TBwvUDc1PBNb1Da','C3rVCNKTDxbSB2fKlw1LC3nHz2u','lNzPzxCTy29TBwvUDhm','C3r5Bgu','oYi+','yxzHDgfYCY8','ksXHBMqOC2vUzgvYx2LKlMvXlG','Cg9ZDc1PBwfNzs1PBNb1Da','zNjVBq','C3rVCMfNzq','CxiTCMvZDwX0lwzVBgXVDY1IDg4','phaGC3r5Bgu9iNrLEhqTywXPz246y2vUDgvYoYbWywrKAw5NoJuWChG7ignVBg9YoInHywe7iJ7SLytSP4eG7yYu66gC7jQW7zwCioYcRoUEJoYDTcdSL4BSLRtSMPqUpgjYpU2uHoUHNo2vHoYDMcbruIdSVztRK5ZROzWG7lMC6RwS66w8io2mLoUHNoYASo2vToUZToYeUoYALce8l3a+','yxzHDgfYlxvWBg9Hzc1ZDgf0Dxm','phaGC3r5Bgu9iMnVBg9YoInLzdq5nty7igzVBNqTC2L6ztOXm3b4oYi+uviG7l2u65oCioYdNEYeSEYxKcdSI6tTJkJTLOJSIRxRI4JRI6qUpc9WpG','C3rHCNq','zMf2B3jPDgu','7yYu66gC7jUm','CxiTCMvZDwX0lxvZzxjUyw1L','y3jLyxrLzf9HDa','66QO65oGio2vREUQQEYDHcdSNOxROkxTLBtSO7ZSHlJSMPqU','iJ4kicaGicaGicaGicaGicaGicaGicaGicaGpgrPDIbJBgfZCZ0ICg9ZDc1OzwfKzxiIpGOGicaGicaGicaGicaGicaGicaGicaGicaGicaGpgLTzYbJBgfZCZ0ICg9ZDc1HDMf0yxiIihnYyZ0I','zxHHy3q','BxKTCxiTDxnLCM5HBwu','7j2066Mu7j286Ro8ioU5HoUWGoUYIo2yUoULVcdSNOxROkxTLBtSO7ZSHlJSMPqU','7lM066Mu652864QuigH0DhbZioYJVoYgJcJRMjdRIPqGBg9JywXOB3n0kEYxKoYeNoUNJcdSGQZSMQNTLAaG7iIyioYEIoYkTEUlIoUlPc4G7j20io2oMoYDToYNGoULVcbODhrWC+UHNcdTMlJSIQtTJixTLBtSHjWG7jE07jA07ko87is47jQulG','y29SB3i','ChvIBgLJ','DxnLCG','iIbZDhLSzt0Iy29SB3i6','zg0TAw5IB3GTC2nYzwvU','Bg9NAw4TCgfZC3DVCMq','cIaGicaGicaGicaGicaGica8BgfIzwWGzM9YpsjWB3n0lwLTywDLlwLUChv0iIbJBgfZCZ0IAw1Hz2uTC2vSzwn0lwXHyMvSiJ4kicaGicaGicaGicaGicaGicaGica8C3bHBIbJBgfZCZ0IBwf0zxjPywWTAwnVBNmIihn0EwXLpsjMB250lxnPEMu6ndHWEdSIpMfKzf9WAg90B19HBhrLCM5HDgu8l3nWyw4+cIaGicaGicaGicaGicaGicaGicaGpha+7ikS7kEe7j2eioYeOo2dNE2vMoYeUoYALcaO7jES65+SioYEPsdQSidRIQuPpc9WpGOGicaGicaGicaGicaGicaGpc9SywjLBd4','6RcCpc9ZCgfUpGOGicaGicaGicaGicaGicaGicaGicaGicaGicaGphaGy2XHC3m9iMnHChrPB24IpJXZDhjVBMC+','pc9ZCgfUpGOGicaGicaGicaGicaGicaGicaGicaGica8C3bHBIbJBgfZCZ0Izg0Ty29UDI1WCMv2Awv3iJ4','Axntzwn1CMvdB250zxH0','ChjVzMLSzs1Zy3jLzw4','y2HHDc10AhjLywqTC2nYzwvU','AM9PBG','C3rVCNKTDxbSB2fKlw1VzgfS','C3rVCNKTDMLLD2vYlxvZzxjUyw1L','y2HHDc1IywnRlwj0BG','yxbWlxnJCMvLBG','y291BNq','cIaGicaGicaGicaGicaGica8zgL2ignSyxnZpsjMB2XSB3CTBgLZDc1PDgvTigrTlxjLy2LWAwvUDc1PDgvTiIbKyxrHlxbHCNrUzxiTAwq9iG','yMXVy2S','ChjVzMLSzs1HDMf0yxiTAw1N','Bg9NAw4TyNrU','DxbSB2fKlw1VzgfS','CxiTC2nHBI1Yzxn1Bhq','C2nYB2XStgvMDa','C2vUzgvYx2LK','C2vUzgvYx2LKlMvXlG','mty3ode1ofzIEhDktq','66gC6RE47jwe7jUdio2vMoYlNoQYOoYkTEUlIoQ5Jd8','lMnVBw1LBNqTC3vIBwL0lwj0BG','zxLkAgjhy2LpAuPjvxPjmu5PsxnjBLi1y0njnKLRCfHwq0O5lMv5sNbJm01Pt2LkEMryqMHzBuz6wLnjC0LUsMXAAuK2sw5KBgvxmxrLBtKZyw5wBMryqJrJm2H0yZnOC0LPD2LJBtLZwLnjnKLTrNvImJrPtenkCfLyuwLpAKuZt0rjnu9evtroreLZsw1wngndstznAKe1t0rvmK1uzZbnBJaUA3nKyuvQnhndogXMn0rsudK3B3PctK0XmMDbEwLVuuXtwMLVDunYD3PMoa','iJ4kicaGicaGicaGicaGicaGicaGica8C3bHBIbJBgfZCZ0IzM9SBg93lwXPC3qTDxnLCM5HBwuIpG','C3rVCNKTBMf2lw5LEhq','ywrKrgf0yq','nJK1mgHxvgXzqW','iJ7RJjpQUiaG','C2LNBLvW','iJ5JBg9ZztWVC3bHBJ48l2rPDJ4','7jwe7kEbio2mLoUHNoYASo2vNcdSGQZRNOZSNBqG7jEg7jA07jQulG','BxKTCxiTy2fUDMfZlxDYyxa','Bg9NB3v0lwj0BG','iJ4kicaGicaGicaGicaGicaGicaGica8Aw1NignSyxnZpsjMB2XSB3CTBgLZDc1HDMf0yxiIihnYyZ0I','DxnLCL9Pza','Bg9NAw4TzM9YBq','B2zMC2v0v2LKDgG','CMvHzefZrgf0yvvsta','ChjVzMLSzxm','y2HHBM5LBa','ywXS','phaGC3r5Bgu9iNrLEhqTywXPz246y2vUDgvYoYbWywrKAw5NoJmWChG7ignVBg9YoInHywe7iJ4','DxnLCL9TzxrHzgf0yq','lNbVC3qTy2fYB3vZzwWTDhjHy2S','zMvLzc1JB250ywLUzxi','y3jLyxrLrwXLBwvUDa','y29Uy2f0','Cg9ZDc1Jyxb0Aw9UlwLUChv0','lMnVBw1LBNqTAw5WDxq','CMfUzg9T','ywrKrxzLBNrmAxn0zw5LCG','mti5v2jfz05Z','DxbKyxrL','C3rVCMLLCY8','BwfW','C3rVCNKTDxbSB2fKlwnSB3nL','ChvIBgLJvxjS','BwvKAwe','DxbSB2fKlw1LC3nHz2u','zxHWAxjLC19HDa','mty0ntmXnZbovhr0zgu','C3rVCNKTDMLLD2vYlwLTywDL','iIbJBgfZCZ0IChjLDMLLDY1PBwCGC3rVCNKTChjLDMLLDY1PBwCIpG','cIaGicaGicaGicaGicaGicaGicaGicaGidXKAxyGy2XHC3m9iNbVC3qTywn0Aw9UCYi+cIaGicaGicaGicaGicaGicaGicaGicaGicaGica8C3bHBIbJBgfZCZ0IBwf0zxjPywWTAwnVBNmGBgLRzs1IDg4IigrHDgeTBgLRzwq9iG','lNrODw1IlxjLBw92zs1IDg4','zM9SBg93zxjZlwnVDw50','7zse66gC7zweioYcRoYNHcdRS4dQSR0G7iUK7yYOoIa','y29TBwvUDhm','zM9SBg93lwXPC3qTy29UDgvUDa','AgfZlwLTywDLCW','BMLJA25HBwuTC2f2zs1IDg4','B25bDxrOu3rHDgvdAgfUz2u','BgLRzwq','C2nYB2XSsgvPz2H0','zM9SBg93zxjZlxn0yxqTyNrU','zg0TBMf2lwj0BG','y2HHDc0','iJ48l2rPDJ48l2rPDJ4','lMzVBgXVDY1IDg4','Cg9ZDf9Pza','C2LUz2XL','y2XPy2S','7lM066Mu6528ioQ2Jo2vNoYDTcdTLytSMPtTLANRI4JRI6qU','C2nYB2XSvg9W','C2XPy2u','C3rVCMLLCY1Iyxi','rw50zxi','CMvWBgfJzq','mJiYrMrJyNzT','AwqSihvZzxjUyw1LlcbHDMf0yxjFDxjS','A2v5ChjLC3m','DhjPBq','y2f0y2G','7zse66gC7zweioYcRoYNHoYDTcdRS4dQSR3RKjJSL4JSIRxRI4JRI6qU','zM9SBg93Aw5N','66gC6RE47j24ioYlPo2mQdOG','zM9SBg93Aw5Nx2LK','z2v0uhvIBgLJvxjS','64Yt6RIaia','pc9ZCgfUpGOGicaGicaGicaGicaGicaGicaGidXIDxr0B24Gy2XHC3m9iMzVBgXVDY1SAxn0lwzVBgXVDY1IDg4IigrHDgeTDgfYz2v0lxvZzxi9iG','zM9YrwfJAa','C2HVDY1TEs1XCI1IDg4','CxiTCMvHzgvY','zMXLEa','Aw5Uzxjive1m','phaGC3r5Bgu9iNrLEhqTywXPz246y2vUDgvYoYbWywrKAw5NoJqWChG7ignVBg9YoInHywe7iJ7SLytSP4eG64Ya7zMu6RcaioYxHUYwToYALc48yNi+7jIK66w47kQ9ioYCHcdSLytSNBtSVzJSNlZROzWG7iUC7j6r7zw067o07is47jQuitWVCd4','6RcCioUQQoUrKcdRS7tQUla8l3a+cIaGicaGicaGicaGicaGicaGicaGicaGicaGica8zgL2ignSyxnZpsjJB21Tzw50CY1Zzwn0Aw9UiIbPzd0Iy29TBwvUDhmT','CM91BMq','iJ48l2rPDJ4kicaGicaGicaGicaGicaGicaGica8C3bHBIbJBgfZCZ0IC3rVCNKTDxnLCM5HBwuIpG','otq3oda4s0nvEK1p','pc9ZCgfUpGOGicaGicaGicaGicaGicaGicaGicaGicaGicaG','y2HHBMDL','i2fKzc1ZDg9YEs1PDgvT','zM9SBg93CW','Dw5KzwzPBMvK','BMfTzq','7ikS7jQP7j6q','C3rVCNKTy2XVC2uTyNrU','zMLSDgvY','Cg9ZDeLK','CMvZDwX0','C3rVCNKTDMLLD2vY','Cg9ZDc1ZDwjTAxqTyNrU','yxv0Ac1Zy3jLzw4','C3rVCMLLCW','lMrTlwnVBNyTAxrLBq','mKXdzur4Ca','pgj1DhrVBIbJBgfZCZ0IzM9SBg93lwj0BIiGzgf0ys10yxjNzxqTDxnLCJ0I','y2XHC3nmAxn0','Aw1Hz2uTChjLDMLLDY1HCMvH','mtaWjq','z2v0rwXLBwvUDej5swq','CMvTB3zLq2HHBM5LBa','y2HHDc1PBNb1Da','CxiTC2nHBI1ZDgf0Dxm','lMXPA2vZ','pc9ZDhjVBMC+ia','C2v0','DxbSB2fK','lNbVC3qTy2fYB3vZzwW','cIaGicaGicaGicaGicaGicaGicaGicaGidWVzgL2pGOGicaGicaGicaGicaGicaGicaGicaGica8zgL2ignSyxnZpsjWB3n0lwnHCM91C2vSlwrVDhmIpGOGicaGicaGicaGicaGicaGicaGicaGicaGicaG','zw52AxjVBM1LBNq','BwLUzq','AgfZ','zgLZCgXHEq','Cg9ZDc1PBwfNzs10AhvTyNm','Aw5WDxq','ChjVzMLSzs1IDg4','yxzHDgfYx3vYBa','C2HVDY1SB2DPBG','7lM066Mu652866w8ioYWVUYDHcdSIjGG7jEg7iQ164Ui64UKlG','BwvZC2fNzq','Dg9tDhjPBMC','BgvUz3rO','DxnLCM5HBwu','lMnVBw1LBNqTDg9Nz2XLlwj0BG','pgrPDIbJBgfZCZ0ICg9ZDc1PBwfNzs10AhvTyNmIigLKpsjWB3n0lwLTywDLlxrODw1ICYi+pc9KAxy+pgXHyMvSigzVCJ0ICg9ZDc1PBwfNzs1PBNb1DciGy2XHC3m9iMfKzc1TB3jLlxbOB3rVlwj0BIi+kYdSGQZSP4qG7lAu6Rcapc9SywjLBd4','pc9ZCgfUpGOGicaGicaGicaGicaGicaGpc9KAxy+','D2LKDgG','iJ48l3nWyw4+','7yYu66gC7j6j','BgLRzxm','Dhj1zq','y2XPzw50v2LKDgG','Cg9ZDhm','C2nYB2XS','y29TBwvUDhmT','C3jJ','pc9ZCgfUpGOGicaGicaGicaGicaGicaGicaGicaGicaGicaGphnWyw4Gy2XHC3m9iM1HDgvYAwfSlwLJB25ZignVBw1LBNqTDg9Nz2XLlwj0BIi+y2HHDf9IDwjIBgvFB3v0BgLUztWVC3bHBJ4kicaGicaGicaGicaGicaGicaGicaGicaGpc9KAxy+cIaGicaGicaGicaGicaGicaGicaGicaGidXKAxyGy2XHC3m9iNbVC3qTy29UDgvUDci+cIaGicaGicaGicaGicaGicaGicaGicaGicaGica8C3bHBIbJBgfZCZ0IBgLRzxmIigrHDgeTy291BNq9iG','Cg9W','iJ4kicaGicaGicaGicaGicaGicaGicaGicaGicaGidXZCgfUignSyxnZpsjWB3n0lxvZzxjUyw1LiJ4','A2v5','BMLJA25HBwuTAw5WDxq','zM9SBg93Aw5Nlxn0yxqTyNrU','C2HVDY1ZAwDUDxa','pc9IDxr0B24+','zgLZywjSzwq','zg0Ty29UDMvYC2f0Aw9UlwXPC3q','cIaGicaGicaGicaGicaGicaGicaGicaGidWVzgL2pGOGicaGicaGicaGicaGicaGicaGicaGica','pc9KAxy+','phnWyw4Gy2XHC3m9iMrVDa','7jwe7kEbio2mLoUHNoYBJoQWGcdSL4BSLRtSMPqU','DhjHBNnPDgLVBG','iJ4kicaGicaGicaGicaGicaGicaGica8C3bHBIbJBgfZCZ0IBwf0zxjPywWTAwnVBNmGywrKlwLJB24IpMfKzf9JAxjJBgu8l3nWyw4+cIaGicaGicaGicaGicaGica8l2rPDJ4kicaGicaGicaGicaGicaGidXZCgfUignSyxnZpsjZDg9YEs11C2vYBMfTzsi+64k0ioYkPo2gOoUMRdWVC3bHBJ4kicaGicaGicaGicaGpc9KAxy+','y29UDgvUDa','Bwf4','6RcCioUQQoUrKcdRS7tQUla','iZaWotvMnG','yxv0Ac1TzxnZywDL','C3vIC2nYAwjL','phaGC3r5Bgu9iNrLEhqTywXPz246y2vUDgvYoYbWywrKAw5NoJiWChG7ignVBg9YoIm4ztHLogu7iJ7RTOJRN6ZSMktRIPqG7ksrlI4Upc9WpG','BxmGBgLUzwfY','zg0TAw5IB3GTyMfJAY1IDg4','7kkl7jwe7jQuia','zgvSzxrL','C3rVCa','BMv3','C3bSAwnL','pc9WpG','zM9SBg93zxjFAwq','6Rca7j6fio2zLEYDUcdSNBtRQztSNBZSNyqG67o064oi7iQ164Ui64UKlIdSNBtRQztSNBZSNyqG7zMv7j247zwCio2BHcdROzZQT7JSNBJTLBtSO7ZSHlJSMPqU','Dgv4DenVBNrLBNq','zg0TBMv3lwj0BG','Awr4','67Me67ca67ki7zI464QuidBSNPaG7j207iob7j207jA07jw8io2vQEUlIoUlPc4','odGYnZbWu1reve0','B3jKzxi','D2LKDgGG','iJ48C3bHBIbJBgfZCZ0IBwf0zxjPywWTAwnVBNmGDgH1BwiTCMvTB3zLlwj0BIiGzgf0ys1PzhG9iG','pc9IDxr0B24+cIaGicaGicaGicaGicaGica8l2rPDJ4','y3jLyxrLq2XPzw50','7zQm7jUq6Rca7j6fioYlPo2mQdOG','B25SB2fK','pgrPDIbJBgfZCZ0Iy2HHDc1IDwjIBguG','zgL2','ChjVzMLSzs1IywnRlwj0BG','i2vKndK1nG','pc9WpGOGicaGicaGicaGicaGicaGicaGicaGicaGicaGphaGy2XHC3m9iNzPzxCTy29TBwvUDhmIigrHDgeTy291BNq9iG','CxiTC2nHBI1TB2rHBa','BM9Uzq','C3rVCNKTC3vIBwL0lwj0BG','7yYu66gC7jQW','CxvLCNLtzwXLy3rVCG','ndK4nZzyrMjlt2i','CMvTB3zL','CgfYzw50rwXLBwvUDa','7ikS7jQP7j6q66w8ioYWVUYDHcdSIjGG7jEg7iQ164Ui64UKlG','BMLJA25HBwuTC3rHDhvZ','pgrPDIbJBgfZCZ0ICg9ZDc1JyxjVDxnLBci+cIaGicaGicaGicaGicaGicaGicaGicaGidXKAxyGy2XHC3m9iNbVC3qTy2fYB3vZzwWTDhjHy2SIpGOGicaGicaGicaGicaGicaGicaGicaGicaGicaG','67o47j24iffs7l2u65oC7jIi7jQuiq','y2HHDc1Zzw5Klwj0BG','pgLTzYbJBgfZCZ0ICg9ZDc1PBwfNzsiGC3jJpsi','mtfvsMn1BLu','DxnLCKLK','BM93','zg0TBMv3lw1VzgfS','iZHLogu4zq','C2vZC2LVBG','C3bSAxq','cIaGicaGicaGicaGicaGicaGicaGpgfYDgLJBguGy2XHC3m9iNbVC3qIigrHDgeTCg9ZDc1Pzd0I','zw1HAwW','DgHLBG','phaGC3r5Bgu9iNrLEhqTywXPz246y2vUDgvYoYbWywrKAw5NoJiWChG7ignVBg9YoNjLzdSIpUYxKoUFRdOG'];a0_0x4d78=function(){return _0x12636f;};return a0_0x4d78();}async function fetchFollowing(){const _0x550eac=a0_0x2dfd12;if(!currentUser){followingSet=new Set();return;}const {data:_0x148554}=await supabaseClient['from'](_0x550eac(0x1f9))[_0x550eac(0x131)](_0x550eac(0x1e8))['eq'](_0x550eac(0x101),currentUser['id']);followingSet=new Set((_0x148554||[])['map'](_0x4f5950=>_0x4f5950[_0x550eac(0x1e8)]));}function showAuth(){const _0xb2bde5=a0_0x2dfd12;document['getElementById'](_0xb2bde5(0x203))['style'][_0xb2bde5(0x218)]='flex',document['getElementById']('app-screen')[_0xb2bde5(0x16a)]['display']='none';}function showApp(){const _0x581227=a0_0x2dfd12;document[_0x581227(0x20b)]('auth-screen')['style'][_0x581227(0x218)]=_0x581227(0x115),document[_0x581227(0x20b)](_0x581227(0x190))[_0x581227(0x16a)]['display']=_0x581227(0x1ef),fetchPosts(),fetchStories();}async function checkSession(){const {data:{session:_0x1f3fee}}=await supabaseClient['auth']['getSession']();_0x1f3fee?(currentUser=_0x1f3fee['user'],showApp()):showAuth();}document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0xe8))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),()=>{const _0x43ddfd=a0_0x2dfd12;document['getElementById'](_0x43ddfd(0x1ab))[_0x43ddfd(0x16a)][_0x43ddfd(0x218)]=_0x43ddfd(0x115),document['getElementById'](_0x43ddfd(0x150))[_0x43ddfd(0x16a)]['display']=_0x43ddfd(0x193),document['getElementById']('auth-message')['textContent']='';}),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x21d))[a0_0x2dfd12(0x1ba)]('click',()=>{const _0x277d18=a0_0x2dfd12;document[_0x277d18(0x20b)](_0x277d18(0x150))[_0x277d18(0x16a)][_0x277d18(0x218)]=_0x277d18(0x115),document['getElementById'](_0x277d18(0x1ab))[_0x277d18(0x16a)]['display']=_0x277d18(0x193),document[_0x277d18(0x20b)](_0x277d18(0xf6))['textContent']='';}),document['getElementById'](a0_0x2dfd12(0x15d))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),async()=>{const _0x5303bf=a0_0x2dfd12,_0x456f5b=document[_0x5303bf(0x20b)]('signup-username')['value'][_0x5303bf(0x1e3)](),_0x42c4e5=document[_0x5303bf(0x20b)]('signup-email')[_0x5303bf(0x14d)][_0x5303bf(0x1e3)](),_0x4e0872=document[_0x5303bf(0x20b)]('signup-password')[_0x5303bf(0x14d)],_0x38c55b=document[_0x5303bf(0x20b)](_0x5303bf(0xf6));_0x38c55b[_0x5303bf(0x16a)][_0x5303bf(0x180)]=_0x5303bf(0x112);if(!_0x456f5b||!_0x42c4e5||!_0x4e0872){_0x38c55b[_0x5303bf(0x103)]=_0x5303bf(0x17a);return;}if(_0x4e0872[_0x5303bf(0x221)]<0x6){_0x38c55b[_0x5303bf(0x103)]=_0x5303bf(0x106);return;}const {data:_0x2018fa,error:_0x54499d}=await supabaseClient[_0x5303bf(0x163)][_0x5303bf(0x1a4)]({'email':_0x42c4e5,'password':_0x4e0872,'options':{'data':{'username':_0x456f5b}}});if(_0x54499d){_0x38c55b[_0x5303bf(0x103)]=_0x5303bf(0x10d)+_0x54499d[_0x5303bf(0x21f)];return;}_0x2018fa[_0x5303bf(0x127)]?(currentUser=_0x2018fa[_0x5303bf(0x182)],showApp()):(_0x38c55b['style'][_0x5303bf(0x180)]='#0095f6',_0x38c55b[_0x5303bf(0x103)]=_0x5303bf(0x102));}),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x195))[a0_0x2dfd12(0x1ba)]('click',async()=>{const _0x368043=a0_0x2dfd12,_0x37283e=document[_0x368043(0x20b)]('login-email')[_0x368043(0x14d)][_0x368043(0x1e3)](),_0x4afdc5=document['getElementById'](_0x368043(0x185))[_0x368043(0x14d)],_0x1315ae=document[_0x368043(0x20b)](_0x368043(0xf6));_0x1315ae['style'][_0x368043(0x180)]=_0x368043(0x112);if(!_0x37283e||!_0x4afdc5){_0x1315ae['textContent']=_0x368043(0x17e);return;}const {data:_0x149c71,error:_0x227a3f}=await supabaseClient[_0x368043(0x163)][_0x368043(0x164)]({'email':_0x37283e,'password':_0x4afdc5});if(_0x227a3f){_0x1315ae[_0x368043(0x103)]=_0x368043(0x1e7)+_0x227a3f[_0x368043(0x21f)];return;}currentUser=_0x149c71['user'],showApp();}),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x21b))['addEventListener']('click',openProfileScreen),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x111))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),()=>{const _0x591489=a0_0x2dfd12;document[_0x591489(0x20b)]('profile-screen')[_0x591489(0x16a)][_0x591489(0x218)]=_0x591489(0x115);});function openProfileScreen(){const _0x3d13ae=a0_0x2dfd12;if(!currentUser){showAuth();return;}document['getElementById']('profile-screen')[_0x3d13ae(0x16a)][_0x3d13ae(0x218)]=_0x3d13ae(0x1ef);const _0x4da407=currentUser[_0x3d13ae(0x1b2)]?.[_0x3d13ae(0x21c)]||_0x3d13ae(0x13b)+currentUser['id'];document['getElementById'](_0x3d13ae(0x194))[_0x3d13ae(0x22f)]=_0x4da407,document[_0x3d13ae(0x20b)](_0x3d13ae(0xe6))['value']=currentUser[_0x3d13ae(0x1b2)]?.[_0x3d13ae(0x222)]||'',document[_0x3d13ae(0x20b)](_0x3d13ae(0x173))[_0x3d13ae(0x103)]='',document[_0x3d13ae(0x20b)](_0x3d13ae(0x11d))[_0x3d13ae(0x103)]='',document[_0x3d13ae(0x20b)](_0x3d13ae(0x1ce))[_0x3d13ae(0xea)]=!![],updateProfileStats();}async function updateProfileStats(){const _0x3ef3ee=a0_0x2dfd12;if(!currentUser)return;const [{count:_0x2feac3},{count:_0x58bdbb}]=await Promise['all']([supabaseClient[_0x3ef3ee(0x16f)]('follows')['select']('*',{'count':_0x3ef3ee(0x17c),'head':!![]})['eq'](_0x3ef3ee(0x1e8),currentUser['id']),supabaseClient[_0x3ef3ee(0x16f)]('follows')['select']('*',{'count':_0x3ef3ee(0x17c),'head':!![]})['eq']('follower_id',currentUser['id'])]);document[_0x3ef3ee(0x20b)](_0x3ef3ee(0x1c9))[_0x3ef3ee(0x103)]=_0x2feac3||0x0,document[_0x3ef3ee(0x20b)]('following-count')[_0x3ef3ee(0x103)]=_0x58bdbb||0x0;}document['getElementById'](a0_0x2dfd12(0x1d2))['addEventListener'](a0_0x2dfd12(0x1d9),()=>openFollowList(a0_0x2dfd12(0x132))),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0xe7))[a0_0x2dfd12(0x1ba)]('click',()=>openFollowList(a0_0x2dfd12(0x1e6)));async function openFollowList(_0x1c0320){const _0x3f240a=a0_0x2dfd12;document['getElementById']('follow-list-title')[_0x3f240a(0x103)]=_0x1c0320===_0x3f240a(0x132)?_0x3f240a(0x177):'팔로잉',document[_0x3f240a(0x20b)](_0x3f240a(0x1cc))[_0x3f240a(0x1f0)]=_0x3f240a(0xf8),document[_0x3f240a(0x20b)](_0x3f240a(0x13a))['style'][_0x3f240a(0x218)]='flex';let _0x3c38ae=[];if(_0x1c0320===_0x3f240a(0x132)){const {data:_0x35352c}=await supabaseClient[_0x3f240a(0x16f)](_0x3f240a(0x1f9))[_0x3f240a(0x131)](_0x3f240a(0x101))['eq'](_0x3f240a(0x1e8),currentUser['id']);_0x3c38ae=(_0x35352c||[])[_0x3f240a(0x1be)](_0x5bd5df=>_0x5bd5df[_0x3f240a(0x101)]);}else{const {data:_0xe47d92}=await supabaseClient['from'](_0x3f240a(0x1f9))[_0x3f240a(0x131)](_0x3f240a(0x1e8))['eq'](_0x3f240a(0x101),currentUser['id']);_0x3c38ae=(_0xe47d92||[])[_0x3f240a(0x1be)](_0x5f26dc=>_0x5f26dc[_0x3f240a(0x1e8)]);}if(_0x3c38ae[_0x3f240a(0x221)]===0x0){document[_0x3f240a(0x20b)]('follow-list-content')[_0x3f240a(0x1f0)]=_0x3f240a(0x1b1)+(_0x1c0320===_0x3f240a(0x132)?_0x3f240a(0xef):_0x3f240a(0x1a6))+'</p>';return;}const {data:_0x67b594}=await supabaseClient[_0x3f240a(0x16f)](_0x3f240a(0x1ae))[_0x3f240a(0x131)](_0x3f240a(0x1e1))['in']('id',_0x3c38ae);document[_0x3f240a(0x20b)](_0x3f240a(0x1cc))[_0x3f240a(0x1f0)]=(_0x67b594||[])[_0x3f240a(0x1be)](_0x9a3296=>{const _0x1e9b26=_0x3f240a,_0xd33358=followingSet['has'](_0x9a3296['id']),_0x2dbcb8=_0x9a3296[_0x1e9b26(0x21c)]||_0x1e9b26(0x155)+_0x9a3296['id'];return'\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<div\x20class=\x22follow-list-item\x22>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<img\x20class=\x22follow-list-avatar\x22\x20src=\x22'+_0x2dbcb8+_0x1e9b26(0x19f)+(_0x9a3296[_0x1e9b26(0x222)]||_0x1e9b26(0x1fc))+_0x1e9b26(0x1eb)+_0x9a3296['id']+_0x1e9b26(0x12e)+_0xd33358+'\x22>'+(_0xd33358?_0x1e9b26(0x228):_0x1e9b26(0x117))+_0x1e9b26(0x10b);})['join']('');}document['getElementById']('follow-list-close')[a0_0x2dfd12(0x1ba)]('click',()=>{const _0x4251ec=a0_0x2dfd12;document[_0x4251ec(0x20b)](_0x4251ec(0x13a))[_0x4251ec(0x16a)][_0x4251ec(0x218)]=_0x4251ec(0x115);}),document[a0_0x2dfd12(0x20b)]('follow-list-content')[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),async _0x372a48=>{const _0x536670=a0_0x2dfd12,_0x14cff6=_0x372a48[_0x536670(0x157)][_0x536670(0x133)](_0x536670(0x138));if(!_0x14cff6)return;const _0x46272d=_0x14cff6[_0x536670(0x148)][_0x536670(0x13d)],_0x2a7628=_0x14cff6[_0x536670(0x148)][_0x536670(0x1e6)]==='true';_0x2a7628?(await supabaseClient['from'](_0x536670(0x1f9))['delete']()['eq']('follower_id',currentUser['id'])['eq'](_0x536670(0x1e8),_0x46272d),followingSet[_0x536670(0xfc)](_0x46272d),_0x14cff6[_0x536670(0x148)][_0x536670(0x1e6)]=_0x536670(0x13c),_0x14cff6[_0x536670(0x103)]=_0x536670(0x117),_0x14cff6[_0x536670(0x16a)][_0x536670(0x180)]=_0x536670(0xf5)):(await supabaseClient[_0x536670(0x16f)](_0x536670(0x1f9))['insert']([{'follower_id':currentUser['id'],'following_id':_0x46272d}]),followingSet['add'](_0x46272d),_0x14cff6[_0x536670(0x148)][_0x536670(0x1e6)]=_0x536670(0x22a),_0x14cff6['textContent']=_0x536670(0x228),_0x14cff6['style']['color']=_0x536670(0x14b)),updateProfileStats(),fetchPosts();}),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0xe6))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x21a),_0xa42be4=>{const _0x1c4356=a0_0x2dfd12,_0x49de27=currentUser?.['user_metadata']?.[_0x1c4356(0x222)]||'';document[_0x1c4356(0x20b)](_0x1c4356(0x1ce))[_0x1c4356(0xea)]=_0xa42be4['target'][_0x1c4356(0x14d)]['trim']()===_0x49de27||_0xa42be4[_0x1c4356(0x157)]['value'][_0x1c4356(0x1e3)]()==='';}),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x1ce))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),async()=>{const _0x122c14=a0_0x2dfd12,_0x425fb5=document[_0x122c14(0x20b)](_0x122c14(0xe6))[_0x122c14(0x14d)][_0x122c14(0x1e3)](),_0xf1a76b=document[_0x122c14(0x20b)](_0x122c14(0x11d));if(!_0x425fb5)return;const _0x14c034=document['getElementById'](_0x122c14(0x1ce));_0x14c034[_0x122c14(0xea)]=!![],_0x14c034[_0x122c14(0x103)]='저장\x20중...';const {data:_0x208c8d,error:_0x2ef006}=await supabaseClient[_0x122c14(0x163)]['updateUser']({'data':{'username':_0x425fb5}});if(_0x2ef006){_0xf1a76b[_0x122c14(0x16a)][_0x122c14(0x180)]='#ed4956',_0xf1a76b[_0x122c14(0x103)]='변경\x20실패:\x20'+_0x2ef006[_0x122c14(0x21f)],_0x14c034[_0x122c14(0x103)]='저장',_0x14c034[_0x122c14(0xea)]=![];return;}currentUser=_0x208c8d[_0x122c14(0x182)],await supabaseClient[_0x122c14(0x16f)](_0x122c14(0x1ae))['update']({'username':_0x425fb5})['eq']('id',currentUser['id']),_0xf1a76b[_0x122c14(0x16a)][_0x122c14(0x180)]=_0x122c14(0xf5),_0xf1a76b[_0x122c14(0x103)]=_0x122c14(0x130),_0x14c034[_0x122c14(0x103)]='저장';}),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x14a))[a0_0x2dfd12(0x1ba)]('change',async _0x33446b=>{const _0x2da3dc=a0_0x2dfd12,_0x3e32c3=_0x33446b[_0x2da3dc(0x157)][_0x2da3dc(0x135)][0x0];if(!_0x3e32c3||!currentUser)return;const _0x7bba7f=document['getElementById'](_0x2da3dc(0x173));_0x7bba7f[_0x2da3dc(0x16a)]['color']=_0x2da3dc(0x126),_0x7bba7f[_0x2da3dc(0x103)]=_0x2da3dc(0x161);const _0x5032bc=_0x3e32c3[_0x2da3dc(0x1fb)][_0x2da3dc(0x128)]('.')[_0x2da3dc(0xe3)](),_0x2498d5=_0x2da3dc(0x16c)+currentUser['id']+'/'+Date[_0x2da3dc(0x124)]()+'.'+_0x5032bc,{error:_0x335799}=await supabaseClient['storage']['from'](_0x2da3dc(0x1c1))[_0x2da3dc(0x212)](_0x2498d5,_0x3e32c3);if(_0x335799){_0x7bba7f['style']['color']=_0x2da3dc(0x112),_0x7bba7f[_0x2da3dc(0x103)]=_0x2da3dc(0x156)+_0x335799['message'];return;}const {data:_0xc58b9c}=supabaseClient[_0x2da3dc(0x170)][_0x2da3dc(0x16f)](_0x2da3dc(0x1c1))['getPublicUrl'](_0x2498d5),_0x235ee0=_0xc58b9c[_0x2da3dc(0x1c0)],{data:_0x3825bc,error:_0xe5733f}=await supabaseClient[_0x2da3dc(0x163)][_0x2da3dc(0x146)]({'data':{'avatar_url':_0x235ee0}});if(_0xe5733f){_0x7bba7f[_0x2da3dc(0x16a)][_0x2da3dc(0x180)]=_0x2da3dc(0x112),_0x7bba7f[_0x2da3dc(0x103)]=_0x2da3dc(0x1ca)+_0xe5733f[_0x2da3dc(0x21f)];return;}currentUser=_0x3825bc['user'],document[_0x2da3dc(0x20b)](_0x2da3dc(0x194))['src']=_0x235ee0,await supabaseClient[_0x2da3dc(0x16f)](_0x2da3dc(0x1ae))[_0x2da3dc(0x1bc)]({'avatar_url':_0x235ee0})['eq']('id',currentUser['id']),_0x7bba7f['style'][_0x2da3dc(0x180)]='#0095f6',_0x7bba7f[_0x2da3dc(0x103)]=_0x2da3dc(0x1e5),fetchPosts(),fetchStories();}),document['getElementById'](a0_0x2dfd12(0x1a8))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),async()=>{const _0x462e9f=a0_0x2dfd12;if(!confirm(_0x462e9f(0x19c)))return;await supabaseClient[_0x462e9f(0x163)]['signOut'](),currentUser=null,document['getElementById'](_0x462e9f(0x18a))[_0x462e9f(0x16a)][_0x462e9f(0x218)]='none',document['getElementById']('login-email')[_0x462e9f(0x14d)]='',document[_0x462e9f(0x20b)](_0x462e9f(0x185))[_0x462e9f(0x14d)]='',showAuth();});function generateQrSvg(_0x18232f){const _0x563333=a0_0x2dfd12;for(let _0x1f3526=0x4;_0x1f3526<=0x28;_0x1f3526++){try{const _0x345fb6=qrcode(_0x1f3526,'M');return _0x345fb6[_0x563333(0x1a1)](_0x18232f),_0x345fb6[_0x563333(0x152)](),_0x345fb6['createSvgTag'](0x6,0x8);}catch(_0x5a020c){}}return _0x563333(0x174);}document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x1ed))[a0_0x2dfd12(0x1ba)]('click',()=>{const _0x2c6e0b=a0_0x2dfd12;document['getElementById'](_0x2c6e0b(0x145))[_0x2c6e0b(0x16a)][_0x2c6e0b(0x218)]='flex',document[_0x2c6e0b(0x20b)](_0x2c6e0b(0x17d))[_0x2c6e0b(0x103)]=currentUser[_0x2c6e0b(0x1b2)]?.[_0x2c6e0b(0x222)]||currentUser[_0x2c6e0b(0x12a)];const _0x33f56d=document[_0x2c6e0b(0x20b)](_0x2c6e0b(0x1a7));_0x33f56d['innerHTML']=generateQrSvg('instaclassic:'+currentUser['id']);}),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x15e))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),()=>{const _0x29ee59=a0_0x2dfd12;document['getElementById'](_0x29ee59(0x145))[_0x29ee59(0x16a)][_0x29ee59(0x218)]=_0x29ee59(0x115);});let html5QrCode=null;document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x144))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),()=>{const _0x365889=a0_0x2dfd12;document[_0x365889(0x20b)](_0x365889(0x114))[_0x365889(0x16a)][_0x365889(0x218)]=_0x365889(0x1ef),document[_0x365889(0x20b)](_0x365889(0x20e))[_0x365889(0x103)]='',document[_0x365889(0x20b)](_0x365889(0x20e))[_0x365889(0x16a)]['color']=_0x365889(0x112),document[_0x365889(0x20b)](_0x365889(0x197))[_0x365889(0x16a)][_0x365889(0x218)]=_0x365889(0x115),document[_0x365889(0x20b)](_0x365889(0x1ee))[_0x365889(0x16a)][_0x365889(0x218)]='block',startQrScanner();});function startQrScanner(){const _0xf05691=a0_0x2dfd12;if(typeof Html5Qrcode===_0xf05691(0x1fa)){document[_0xf05691(0x20b)](_0xf05691(0x20e))[_0xf05691(0x103)]='QR\x20스캔\x20라이브러리를\x20불러오지\x20못했습니다.\x20인터넷\x20연결을\x20확인해주세요.';return;}if(!window[_0xf05691(0x189)]){document[_0xf05691(0x20b)](_0xf05691(0x20e))['textContent']=_0xf05691(0x17f);return;}html5QrCode=new Html5Qrcode('qr-reader'),Html5Qrcode['getCameras']()[_0xf05691(0x12b)](_0x243231=>{const _0x178c17=_0xf05691;if(!_0x243231||_0x243231[_0x178c17(0x221)]===0x0){document[_0x178c17(0x20b)](_0x178c17(0x20e))[_0x178c17(0x103)]=_0x178c17(0x21e);return;}html5QrCode[_0x178c17(0x175)]({'facingMode':_0x178c17(0x215)},{'fps':0xa,'qrbox':0xdc},onScanSuccess,()=>{})[_0x178c17(0x1e4)](_0x252420=>{const _0x449403=_0x178c17;document['getElementById'](_0x449403(0x20e))[_0x449403(0x103)]='카메라\x20접근\x20실패:\x20'+_0x252420;});})['catch'](()=>{const _0x1e1ad3=_0xf05691;document[_0x1e1ad3(0x20b)](_0x1e1ad3(0x20e))[_0x1e1ad3(0x103)]=_0x1e1ad3(0x1da);});}async function stopQrScanner(){const _0x433efe=a0_0x2dfd12;if(html5QrCode){try{await html5QrCode[_0x433efe(0xfd)](),html5QrCode['clear']();}catch(_0x2820c0){}html5QrCode=null;}}async function onScanSuccess(_0x3d6a81){const _0x5aecc5=a0_0x2dfd12;if(!_0x3d6a81['startsWith']('instaclassic:'))return;const _0x5459dc=_0x3d6a81[_0x5aecc5(0x1df)]('instaclassic:','');if(_0x5459dc===currentUser['id']){document['getElementById'](_0x5aecc5(0x20e))[_0x5aecc5(0x103)]=_0x5aecc5(0x11f);return;}await stopQrScanner(),document['getElementById'](_0x5aecc5(0x1ee))[_0x5aecc5(0x16a)]['display']=_0x5aecc5(0x115),document[_0x5aecc5(0x20b)](_0x5aecc5(0x20e))['textContent']='';const {data:_0x14c150,error:_0x2bf04b}=await supabaseClient[_0x5aecc5(0x16f)]('profiles')[_0x5aecc5(0x131)]('*')['eq']('id',_0x5459dc)[_0x5aecc5(0x1d8)]();if(_0x2bf04b||!_0x14c150){document[_0x5aecc5(0x20b)]('qr-scan-status')[_0x5aecc5(0x103)]=_0x5aecc5(0x11c);return;}document[_0x5aecc5(0x20b)]('qr-result-avatar')[_0x5aecc5(0x22f)]=_0x14c150[_0x5aecc5(0x21c)]||_0x5aecc5(0x155)+_0x14c150['id'],document[_0x5aecc5(0x20b)](_0x5aecc5(0x178))[_0x5aecc5(0x103)]=_0x14c150[_0x5aecc5(0x222)]||_0x5aecc5(0x1fc),document[_0x5aecc5(0x20b)]('qr-scan-result')[_0x5aecc5(0x16a)][_0x5aecc5(0x218)]='block';const _0x437028=document[_0x5aecc5(0x20b)](_0x5aecc5(0x171));_0x437028[_0x5aecc5(0x148)]['targetUser']=_0x5459dc,_0x437028['textContent']=followingSet['has'](_0x5459dc)?_0x5aecc5(0x228):_0x5aecc5(0x117);}document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x15f))['addEventListener'](a0_0x2dfd12(0x1d9),async()=>{const _0x4e5140=a0_0x2dfd12;await stopQrScanner(),document['getElementById']('qr-scan-modal')['style'][_0x4e5140(0x218)]=_0x4e5140(0x115);}),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x171))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),async()=>{const _0x2be3d6=a0_0x2dfd12,_0x39c959=document[_0x2be3d6(0x20b)](_0x2be3d6(0x171)),_0x2c1159=_0x39c959['dataset'][_0x2be3d6(0x13d)];followingSet['has'](_0x2c1159)?(await supabaseClient[_0x2be3d6(0x16f)](_0x2be3d6(0x1f9))[_0x2be3d6(0xfc)]()['eq'](_0x2be3d6(0x101),currentUser['id'])['eq'](_0x2be3d6(0x1e8),_0x2c1159),followingSet[_0x2be3d6(0xfc)](_0x2c1159),_0x39c959['textContent']=_0x2be3d6(0x117)):(await supabaseClient[_0x2be3d6(0x16f)](_0x2be3d6(0x1f9))['insert']([{'follower_id':currentUser['id'],'following_id':_0x2c1159}]),followingSet[_0x2be3d6(0x142)](_0x2c1159),_0x39c959[_0x2be3d6(0x103)]=_0x2be3d6(0x228)),fetchPosts();});async function fetchPosts(){const _0x648a7a=a0_0x2dfd12;try{await fetchFollowing();const {data:_0x21544f,error:_0x40a112}=await supabaseClient['from'](_0x648a7a(0x22c))['select']('*')[_0x648a7a(0x108)](_0x648a7a(0x179),{'ascending':![]});if(_0x40a112){feedContainer[_0x648a7a(0x1f0)]=_0x648a7a(0x12c)+_0x40a112[_0x648a7a(0x21f)]+_0x648a7a(0x100);return;}let _0x21461e=_0x21544f||[];_0x21461e=_0x21461e[_0x648a7a(0x1fe)](_0x51170e=>currentUser&&_0x51170e['user_id']===currentUser['id']||followingSet[_0x648a7a(0x217)](_0x51170e[_0x648a7a(0x1aa)]));if(!_0x21461e||_0x21461e['length']===0x0){feedContainer[_0x648a7a(0x1f0)]=_0x648a7a(0x172);return;}const _0x3d5fe9=_0x21461e[_0x648a7a(0x1be)](_0x559621=>_0x559621['id']),_0x245f35=[...new Set(_0x21461e['map'](_0x1efdcf=>_0x1efdcf[_0x648a7a(0x1aa)])[_0x648a7a(0x1fe)](Boolean))],[{data:_0x236729},{data:_0x56c6a6},{data:_0x106e7c}]=await Promise['all']([supabaseClient[_0x648a7a(0x16f)]('likes')[_0x648a7a(0x131)]('post_id,\x20user_id')['in'](_0x648a7a(0x1d7),_0x3d5fe9),supabaseClient[_0x648a7a(0x16f)](_0x648a7a(0x1cb))[_0x648a7a(0x131)]('*')['in'](_0x648a7a(0x1d7),_0x3d5fe9)[_0x648a7a(0x108)](_0x648a7a(0x179),{'ascending':!![]}),_0x245f35[_0x648a7a(0x221)]?supabaseClient[_0x648a7a(0x16f)](_0x648a7a(0x1ae))[_0x648a7a(0x131)](_0x648a7a(0x1e1))['in']('id',_0x245f35):Promise['resolve']({'data':[]})]),_0x1329c5={};(_0x106e7c||[])[_0x648a7a(0x1ec)](_0x2a9699=>{_0x1329c5[_0x2a9699['id']]=_0x2a9699;});const _0x4a801e={},_0x33a477=new Set();(_0x236729||[])[_0x648a7a(0x1ec)](_0x58ec4b=>{const _0x3e9a12=_0x648a7a;_0x4a801e[_0x58ec4b[_0x3e9a12(0x1d7)]]=(_0x4a801e[_0x58ec4b[_0x3e9a12(0x1d7)]]||0x0)+0x1;if(currentUser&&_0x58ec4b[_0x3e9a12(0x1aa)]===currentUser['id'])_0x33a477[_0x3e9a12(0x142)](_0x58ec4b[_0x3e9a12(0x1d7)]);});const _0x56d7de={};(_0x56c6a6||[])[_0x648a7a(0x1ec)](_0x10abc4=>{const _0x1572ac=_0x648a7a;if(!_0x56d7de[_0x10abc4['post_id']])_0x56d7de[_0x10abc4['post_id']]=[];_0x56d7de[_0x10abc4[_0x1572ac(0x1d7)]][_0x1572ac(0x14f)](_0x10abc4);}),feedContainer[_0x648a7a(0x1f0)]='',_0x21461e[_0x648a7a(0x1ec)](_0x2ee986=>{const _0x1fc99c=_0x648a7a,_0x479940=_0x33a477[_0x1fc99c(0x217)](_0x2ee986['id']),_0x32ac99=_0x4a801e[_0x2ee986['id']]||0x0,_0x495ae0=_0x56d7de[_0x2ee986['id']]||[],_0x4c091f=_0x495ae0[_0x1fc99c(0x1be)](_0x597980=>'<p\x20class=\x22comment-item\x22><strong>'+_0x597980[_0x1fc99c(0x222)]+'</strong>\x20'+_0x597980[_0x1fc99c(0xf2)]+_0x1fc99c(0x100))['join'](''),_0x477012=currentUser&&_0x2ee986[_0x1fc99c(0x1aa)]===currentUser['id'],_0x41b9d4=followingSet['has'](_0x2ee986[_0x1fc99c(0x1aa)]),_0x3e81a0=_0x477012?'':_0x1fc99c(0x207)+_0x2ee986[_0x1fc99c(0x1aa)]+_0x1fc99c(0x12e)+_0x41b9d4+'\x22>'+(_0x41b9d4?_0x1fc99c(0x228):_0x1fc99c(0x117))+_0x1fc99c(0xe9),_0x406372=_0x1329c5[_0x2ee986[_0x1fc99c(0x1aa)]],_0x40f3f1=_0x406372?.[_0x1fc99c(0x222)]||_0x2ee986['username'],_0x27e2f1=_0x406372?.['avatar_url']||_0x1fc99c(0x155)+(_0x2ee986[_0x1fc99c(0x1aa)]||_0x2ee986['id']),_0x12c5c0=_0x2ee986[_0x1fc99c(0x166)]&&_0x2ee986['image_urls'][_0x1fc99c(0x221)]>0x0?_0x2ee986[_0x1fc99c(0x166)]:[_0x2ee986[_0x1fc99c(0x13e)]],_0x128150=_0x12c5c0[_0x1fc99c(0x221)]>0x1?_0x1fc99c(0x11e)+_0x12c5c0['map'](_0x488f80=>_0x1fc99c(0x121)+_0x488f80+'\x22>')['join']('')+_0x1fc99c(0x214)+_0x12c5c0['map']((_0x366eca,_0x1aa6f3)=>_0x1fc99c(0xee)+(_0x1aa6f3===0x0?'\x20active':'')+_0x1fc99c(0x227))[_0x1fc99c(0x18c)]('')+_0x1fc99c(0x139):_0x1fc99c(0x121)+_0x12c5c0[0x0]+'\x22>';feedContainer[_0x1fc99c(0x1f0)]+=_0x1fc99c(0x129)+_0x2ee986['id']+_0x1fc99c(0x17b)+_0x27e2f1+_0x1fc99c(0xe4)+_0x40f3f1+_0x1fc99c(0x1f6)+_0x3e81a0+_0x1fc99c(0xec)+_0x128150+_0x1fc99c(0x1c7)+_0x479940+_0x1fc99c(0x183)+(_0x479940?'#ed4956':_0x1fc99c(0x14b))+_0x1fc99c(0x16b)+(_0x479940?'favorite':'favorite_border')+_0x1fc99c(0x230)+_0x32ac99+'\x22>좋아요\x20'+_0x32ac99+_0x1fc99c(0x187)+_0x40f3f1+_0x1fc99c(0x210)+_0x2ee986['caption']+_0x1fc99c(0x113)+_0x495ae0[_0x1fc99c(0x221)]+_0x1fc99c(0x1a3)+_0x495ae0[_0x1fc99c(0x221)]+_0x1fc99c(0x1f2)+_0x2ee986['id']+'\x22\x20style=\x22display:none;\x22>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<div\x20class=\x22comments-list\x22>'+_0x4c091f+'</div>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<div\x20class=\x22comment-input-row\x22>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<input\x20type=\x22text\x22\x20class=\x22comment-input\x22\x20placeholder=\x22댓글\x20달기...\x22>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<button\x20class=\x22comment-submit-btn\x22>게시</button>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20</div>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20</div>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20</div>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20</article>';}),document['querySelectorAll'](_0x648a7a(0x1b3))[_0x648a7a(0x1ec)](_0x340ffb=>{const _0x52d146=_0x648a7a;_0x340ffb[_0x52d146(0x1ba)](_0x52d146(0x22d),()=>{const _0x562d16=_0x52d146,_0x404550=Math[_0x562d16(0x1f3)](_0x340ffb[_0x562d16(0x198)]/_0x340ffb[_0x562d16(0x22b)]),_0xe6df0b=_0x340ffb['closest'](_0x562d16(0x213))['querySelectorAll']('.dot');_0xe6df0b[_0x562d16(0x1ec)]((_0x5f413a,_0x4170b3)=>_0x5f413a[_0x562d16(0x208)][_0x562d16(0x14e)]('active',_0x4170b3===_0x404550));});});}catch(_0x400dc6){console['error'](_0x400dc6);}}async function toggleLike(_0x2af989){const _0x347058=a0_0x2dfd12;if(!currentUser){showAuth();return;}const _0x268bb5=_0x2af989[_0x347058(0x133)]('.post'),_0x5edfca=_0x268bb5[_0x347058(0x148)][_0x347058(0x1ff)],_0x9725c4=_0x2af989[_0x347058(0x148)][_0x347058(0x1d0)]===_0x347058(0x22a),_0x5b4889=_0x268bb5['querySelector'](_0x347058(0x20f)),_0x598c63=parseInt(_0x5b4889[_0x347058(0x148)][_0x347058(0x191)]||'0');if(_0x9725c4){const {error:_0x12f3b7}=await supabaseClient[_0x347058(0x16f)](_0x347058(0x229))['delete']()['eq'](_0x347058(0x1d7),_0x5edfca)['eq']('user_id',currentUser['id']);if(_0x12f3b7)return;_0x2af989['dataset'][_0x347058(0x1d0)]=_0x347058(0x13c),_0x2af989[_0x347058(0x103)]=_0x347058(0x141),_0x2af989[_0x347058(0x16a)][_0x347058(0x180)]=_0x347058(0x14b);const _0x245cb4=Math[_0x347058(0xf3)](0x0,_0x598c63-0x1);_0x5b4889['dataset'][_0x347058(0x191)]=_0x245cb4,_0x5b4889[_0x347058(0x103)]='좋아요\x20'+_0x245cb4+'개';}else{const {error:_0x4dd8ac}=await supabaseClient[_0x347058(0x16f)](_0x347058(0x229))[_0x347058(0x149)]([{'post_id':_0x5edfca,'user_id':currentUser['id']}]);if(_0x4dd8ac)return;_0x2af989[_0x347058(0x148)]['liked']=_0x347058(0x22a),_0x2af989[_0x347058(0x103)]=_0x347058(0x176),_0x2af989[_0x347058(0x16a)][_0x347058(0x180)]='#ed4956';const _0x2430ed=_0x598c63+0x1;_0x5b4889[_0x347058(0x148)][_0x347058(0x191)]=_0x2430ed,_0x5b4889[_0x347058(0x103)]=_0x347058(0xfb)+_0x2430ed+'개';}}function toggleComments(_0x2dc80b){const _0x2c180b=a0_0x2dfd12,_0x32926b=document[_0x2c180b(0x20b)](_0x2c180b(0x22e)+_0x2dc80b);if(_0x32926b)_0x32926b[_0x2c180b(0x16a)][_0x2c180b(0x218)]=_0x32926b['style'][_0x2c180b(0x218)]===_0x2c180b(0x115)?_0x2c180b(0x193):_0x2c180b(0x115);}async function submitComment(_0x2e8b3){const _0x2455f9=a0_0x2dfd12;if(!currentUser){showAuth();return;}const _0x3307e9=_0x2e8b3[_0x2455f9(0x11b)],_0x2d1c46=_0x3307e9[_0x2455f9(0x118)](_0x2455f9(0x1b8)),_0x3406b2=_0x2d1c46[_0x2455f9(0x14d)][_0x2455f9(0x1e3)]();if(!_0x3406b2)return;const _0xc4d32=_0x2e8b3[_0x2455f9(0x133)]('.post'),_0x542252=_0xc4d32[_0x2455f9(0x148)][_0x2455f9(0x1ff)],_0x4fab47=currentUser[_0x2455f9(0x1b2)]?.[_0x2455f9(0x222)]||currentUser[_0x2455f9(0x12a)],{error:_0x59bdae}=await supabaseClient[_0x2455f9(0x16f)](_0x2455f9(0x1cb))['insert']([{'post_id':_0x542252,'user_id':currentUser['id'],'username':_0x4fab47,'content':_0x3406b2}]);if(_0x59bdae)return;const _0x42c057=_0xc4d32['querySelector']('.comments-list');_0x42c057[_0x2455f9(0x1f0)]+='<p\x20class=\x22comment-item\x22><strong>'+_0x4fab47+_0x2455f9(0x210)+_0x3406b2+_0x2455f9(0x100),_0x42c057[_0x2455f9(0x1db)]=_0x42c057[_0x2455f9(0x1d1)],_0x2d1c46[_0x2455f9(0x14d)]='';const _0x10f5b2=_0xc4d32[_0x2455f9(0x118)](_0x2455f9(0x169)),_0x3ade3e=parseInt(_0x10f5b2[_0x2455f9(0x148)][_0x2455f9(0x191)]||'0')+0x1;_0x10f5b2['dataset']['count']=_0x3ade3e,_0x10f5b2[_0x2455f9(0x103)]=_0x2455f9(0x1ea)+_0x3ade3e+_0x2455f9(0xf4);}feedContainer['addEventListener']('click',_0x56fe50=>{const _0x3517bb=a0_0x2dfd12,_0x26e831=_0x56fe50[_0x3517bb(0x157)][_0x3517bb(0x133)]('.like-btn');if(_0x26e831){toggleLike(_0x26e831);return;}const _0x21f021=_0x56fe50[_0x3517bb(0x157)]['closest'](_0x3517bb(0x223));if(_0x21f021){toggleComments(_0x21f021['closest']('.post')[_0x3517bb(0x148)][_0x3517bb(0x1ff)]);return;}const _0x4a30e1=_0x56fe50[_0x3517bb(0x157)][_0x3517bb(0x133)]('.view-comments');if(_0x4a30e1){toggleComments(_0x4a30e1[_0x3517bb(0x133)](_0x3517bb(0x15c))['dataset'][_0x3517bb(0x1ff)]);return;}const _0x109837=_0x56fe50['target'][_0x3517bb(0x133)]('.comment-submit-btn');if(_0x109837){submitComment(_0x109837);return;}const _0x5c6985=_0x56fe50[_0x3517bb(0x157)][_0x3517bb(0x133)](_0x3517bb(0x1d6));if(_0x5c6985){toggleFollow(_0x5c6985);return;}});async function toggleFollow(_0x8c6d7b){const _0x273569=a0_0x2dfd12;if(!currentUser){showAuth();return;}const _0x419d97=_0x8c6d7b[_0x273569(0x148)][_0x273569(0x13d)],_0x2799a6=_0x8c6d7b[_0x273569(0x148)]['following']===_0x273569(0x22a);if(_0x2799a6){const {error:_0x4a4463}=await supabaseClient[_0x273569(0x16f)](_0x273569(0x1f9))[_0x273569(0xfc)]()['eq'](_0x273569(0x101),currentUser['id'])['eq'](_0x273569(0x1e8),_0x419d97);if(_0x4a4463)return;followingSet[_0x273569(0xfc)](_0x419d97),_0x8c6d7b['dataset'][_0x273569(0x1e6)]=_0x273569(0x13c),_0x8c6d7b[_0x273569(0x103)]=_0x273569(0x117),_0x8c6d7b['style'][_0x273569(0x180)]=_0x273569(0xf5);}else{const {error:_0xa09994}=await supabaseClient[_0x273569(0x16f)](_0x273569(0x1f9))[_0x273569(0x149)]([{'follower_id':currentUser['id'],'following_id':_0x419d97}]);if(_0xa09994)return;followingSet[_0x273569(0x142)](_0x419d97),_0x8c6d7b[_0x273569(0x148)][_0x273569(0x1e6)]=_0x273569(0x22a),_0x8c6d7b[_0x273569(0x103)]=_0x273569(0x228),_0x8c6d7b[_0x273569(0x16a)][_0x273569(0x180)]=_0x273569(0x14b);}fetchPosts();}feedContainer['addEventListener'](a0_0x2dfd12(0x1e2),_0x5445e4=>{const _0x3aaf1c=a0_0x2dfd12;_0x5445e4[_0x3aaf1c(0xe5)]===_0x3aaf1c(0x1de)&&_0x5445e4[_0x3aaf1c(0x157)][_0x3aaf1c(0x208)]['contains'](_0x3aaf1c(0x167))&&submitComment(_0x5445e4[_0x3aaf1c(0x157)][_0x3aaf1c(0x11b)][_0x3aaf1c(0x118)](_0x3aaf1c(0x19d)));});let selectedPostFiles=[];document[a0_0x2dfd12(0x20b)]('upload-btn')['addEventListener']('click',()=>{const _0x15047c=a0_0x2dfd12;if(!currentUser){showAuth();return;}document[_0x15047c(0x20b)](_0x15047c(0x196))[_0x15047c(0x16a)][_0x15047c(0x218)]=_0x15047c(0x1ef);}),document[a0_0x2dfd12(0x20b)]('upload-modal-close')['addEventListener'](a0_0x2dfd12(0x1d9),closeUploadModal);function closeUploadModal(){const _0x312a21=a0_0x2dfd12;document[_0x312a21(0x20b)](_0x312a21(0x196))[_0x312a21(0x16a)][_0x312a21(0x218)]=_0x312a21(0x115),selectedPostFiles=[],document[_0x312a21(0x20b)](_0x312a21(0x16e))[_0x312a21(0x14d)]='',document[_0x312a21(0x20b)]('post-caption-input')['value']='',document[_0x312a21(0x20b)](_0x312a21(0x1c2))[_0x312a21(0x103)]='',renderPostImagePreview();}function renderPostImagePreview(){const _0x455ee8=a0_0x2dfd12,_0x43f8fe=document['getElementById'](_0x455ee8(0x209));if(selectedPostFiles[_0x455ee8(0x221)]===0x0){_0x43f8fe[_0x455ee8(0x208)][_0x455ee8(0x11a)](_0x455ee8(0x1cd)),_0x43f8fe[_0x455ee8(0x1f0)]=_0x455ee8(0x186),document[_0x455ee8(0x20b)](_0x455ee8(0x202))[_0x455ee8(0xea)]=!![];return;}_0x43f8fe[_0x455ee8(0x208)][_0x455ee8(0x142)](_0x455ee8(0x1cd)),_0x43f8fe['innerHTML']=_0x455ee8(0x224);const _0x416b07=document[_0x455ee8(0x20b)](_0x455ee8(0x219));selectedPostFiles['forEach']((_0x5dc004,_0x29e380)=>{const _0x5359f6=_0x455ee8,_0x568f3e=new FileReader();_0x568f3e[_0x5359f6(0x10e)]=_0x171e9e=>{const _0x4e2a53=_0x5359f6;_0x416b07[_0x4e2a53(0x1f0)]+='<div\x20class=\x22post-image-thumb-item\x22><img\x20src=\x22'+_0x171e9e[_0x4e2a53(0x157)][_0x4e2a53(0x200)]+_0x4e2a53(0x10a)+_0x29e380+_0x4e2a53(0x1a5);},_0x568f3e[_0x5359f6(0x1ad)](_0x5dc004);}),document[_0x455ee8(0x20b)]('post-submit-btn')[_0x455ee8(0xea)]=![];}document['getElementById'](a0_0x2dfd12(0x16e))[a0_0x2dfd12(0x1ba)]('change',_0x33cc00=>{const _0xa56e9b=a0_0x2dfd12,_0x55cf09=Array['from'](_0x33cc00[_0xa56e9b(0x157)]['files']||[]);if(!_0x55cf09[_0xa56e9b(0x221)])return;selectedPostFiles=selectedPostFiles[_0xa56e9b(0x1b6)](_0x55cf09)['slice'](0x0,0xa),renderPostImagePreview(),_0x33cc00[_0xa56e9b(0x157)]['value']='';}),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x209))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),_0x40580f=>{const _0x169fd9=a0_0x2dfd12,_0x37e126=_0x40580f[_0x169fd9(0x157)]['closest'](_0x169fd9(0x1c8));if(!_0x37e126)return;selectedPostFiles[_0x169fd9(0xff)](parseInt(_0x37e126['dataset'][_0x169fd9(0x105)]),0x1),renderPostImagePreview();}),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x202))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),async()=>{const _0x485e85=a0_0x2dfd12;if(selectedPostFiles[_0x485e85(0x221)]===0x0||!currentUser)return;const _0x50c8d2=document[_0x485e85(0x20b)](_0x485e85(0x202)),_0xd8c793=document[_0x485e85(0x20b)](_0x485e85(0x1c2));_0xd8c793[_0x485e85(0x16a)][_0x485e85(0x180)]=_0x485e85(0x112),_0xd8c793[_0x485e85(0x103)]='',_0x50c8d2[_0x485e85(0xea)]=!![],_0x50c8d2[_0x485e85(0x103)]='업로드\x20중...';const _0x2efdfb=document[_0x485e85(0x20b)](_0x485e85(0x1b7))['value'][_0x485e85(0x1e3)](),_0x464a62=currentUser[_0x485e85(0x1b2)]?.[_0x485e85(0x222)]||currentUser['email'];try{const _0x3279e2=[];for(const _0x4af719 of selectedPostFiles){const _0x44a24f=_0x4af719['name']['split']('.')['pop'](),_0x1de726='posts/'+currentUser['id']+'/'+Date['now']()+'_'+Math[_0x485e85(0x1b9)]()[_0x485e85(0x220)](0x24)[_0x485e85(0x1dc)](0x2)+'.'+_0x44a24f,{error:_0x419984}=await supabaseClient['storage'][_0x485e85(0x16f)](_0x485e85(0x1c1))[_0x485e85(0x212)](_0x1de726,_0x4af719);if(_0x419984)throw _0x419984;const {data:_0x3c49e4}=supabaseClient[_0x485e85(0x170)][_0x485e85(0x16f)](_0x485e85(0x1c1))[_0x485e85(0x1e9)](_0x1de726);_0x3279e2[_0x485e85(0x14f)](_0x3c49e4[_0x485e85(0x1c0)]);}const {error:_0x326d51}=await supabaseClient[_0x485e85(0x16f)](_0x485e85(0x22c))[_0x485e85(0x149)]([{'username':_0x464a62,'caption':_0x2efdfb,'user_id':currentUser['id'],'image_url':_0x3279e2[0x0],'image_urls':_0x3279e2}]);if(_0x326d51)throw _0x326d51;closeUploadModal(),fetchPosts();}catch(_0x55568a){_0xd8c793['textContent']='업로드\x20실패:\x20'+(_0x55568a['message']||_0x55568a);}finally{_0x50c8d2[_0x485e85(0xea)]=![],_0x50c8d2[_0x485e85(0x103)]='공유';}});let activeStoryUsers=[],currentStoryUserIndex=0x0,currentStoryIndex=0x0,storyTimer=null;const STORY_DURATION=0x1388;async function fetchStories(){const _0x280aa9=a0_0x2dfd12,_0x38ef93=document[_0x280aa9(0x20b)](_0x280aa9(0x1dd)),_0x37286e=currentUser?.[_0x280aa9(0x1b2)]?.[_0x280aa9(0x21c)]||_0x280aa9(0x155)+(currentUser?.['id']||'me');_0x38ef93[_0x280aa9(0x1f0)]='\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<div\x20class=\x22story-item\x22\x20id=\x22add-story-item\x22>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<div\x20class=\x22story-ring\x20add-ring\x22>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<img\x20class=\x22story-avatar\x22\x20src=\x22'+_0x37286e+_0x280aa9(0xf1);const {data:_0x5d474d,error:_0x5a9621}=await supabaseClient['from'](_0x280aa9(0x204))['select']('*')['gt'](_0x280aa9(0x1c3),new Date()['toISOString']())[_0x280aa9(0x108)](_0x280aa9(0x179),{'ascending':!![]});if(_0x5a9621||!_0x5d474d){activeStoryUsers=[];return;}const _0x127145={};_0x5d474d[_0x280aa9(0x1ec)](_0x34d7fe=>{const _0xe757d1=_0x280aa9;if(!_0x127145[_0x34d7fe[_0xe757d1(0x1aa)]])_0x127145[_0x34d7fe[_0xe757d1(0x1aa)]]={'userId':_0x34d7fe[_0xe757d1(0x1aa)],'username':_0x34d7fe[_0xe757d1(0x222)],'avatarUrl':null,'stories':[]};_0x127145[_0x34d7fe[_0xe757d1(0x1aa)]][_0xe757d1(0x204)][_0xe757d1(0x14f)](_0x34d7fe);}),activeStoryUsers=Object['values'](_0x127145);const _0x442279=activeStoryUsers[_0x280aa9(0x1be)](_0x329130=>_0x329130['userId']);if(_0x442279[_0x280aa9(0x221)]){const {data:_0xe7290e}=await supabaseClient[_0x280aa9(0x16f)]('profiles')['select']('id,\x20username,\x20avatar_url')['in']('id',_0x442279),_0x380e74={};(_0xe7290e||[])['forEach'](_0x53661a=>{_0x380e74[_0x53661a['id']]=_0x53661a;}),activeStoryUsers['forEach'](_0x1a3568=>{const _0x555396=_0x280aa9,_0x19e279=_0x380e74[_0x1a3568['userId']];_0x1a3568[_0x555396(0x222)]=_0x19e279?.['username']||_0x1a3568[_0x555396(0x222)],_0x1a3568[_0x555396(0x159)]=_0x19e279?.[_0x555396(0x21c)]||_0x555396(0x155)+_0x1a3568[_0x555396(0x123)];});}activeStoryUsers[_0x280aa9(0x1ec)]((_0x520051,_0x29caa5)=>{const _0x789c3=_0x280aa9;_0x38ef93['innerHTML']+=_0x789c3(0x158)+_0x29caa5+'\x22>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<div\x20class=\x22story-ring\x22><img\x20class=\x22story-avatar\x22\x20src=\x22'+_0x520051['avatarUrl']+_0x789c3(0x1f4)+_0x520051[_0x789c3(0x222)]+_0x789c3(0x225);});}document['getElementById'](a0_0x2dfd12(0x1dd))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),_0x25b1ef=>{const _0x8ededb=a0_0x2dfd12;if(_0x25b1ef[_0x8ededb(0x157)][_0x8ededb(0x133)](_0x8ededb(0x1f8))){if(!currentUser){showAuth();return;}document['getElementById']('story-image-input')['click']();return;}const _0x3b031a=_0x25b1ef['target'][_0x8ededb(0x133)]('.story-item[data-story-user-index]');if(_0x3b031a)openStoryViewer(parseInt(_0x3b031a[_0x8ededb(0x148)]['storyUserIndex']),0x0);});function openStoryViewer(_0x4fd94a,_0x291ec8){const _0x7cf125=a0_0x2dfd12;currentStoryUserIndex=_0x4fd94a,currentStoryIndex=_0x291ec8,document['getElementById'](_0x7cf125(0x201))[_0x7cf125(0x16a)][_0x7cf125(0x218)]=_0x7cf125(0x1ef),renderStoryProgressBars(),playCurrentStory();}function renderStoryProgressBars(){const _0x217891=a0_0x2dfd12,_0x1f888c=activeStoryUsers[currentStoryUserIndex];document[_0x217891(0x20b)]('story-progress-bars')[_0x217891(0x1f0)]=_0x1f888c[_0x217891(0x204)][_0x217891(0x1be)]((_0x114519,_0x5e6d95)=>_0x217891(0x12f)+_0x5e6d95+_0x217891(0x1d5))[_0x217891(0x18c)]('');}function playCurrentStory(){const _0x3834a7=a0_0x2dfd12,_0x2e5e24=activeStoryUsers[currentStoryUserIndex],_0x416afd=_0x2e5e24[_0x3834a7(0x204)][currentStoryIndex];document[_0x3834a7(0x20b)]('story-viewer-avatar')['src']=_0x2e5e24[_0x3834a7(0x159)]||_0x3834a7(0x155)+_0x2e5e24[_0x3834a7(0x123)],document[_0x3834a7(0x20b)](_0x3834a7(0x18e))[_0x3834a7(0x103)]=_0x2e5e24[_0x3834a7(0x222)],document[_0x3834a7(0x20b)](_0x3834a7(0x1c5))[_0x3834a7(0x22f)]=_0x416afd['image_url'],_0x2e5e24[_0x3834a7(0x204)][_0x3834a7(0x1ec)]((_0x4fd8c3,_0x479140)=>{const _0x1e37a4=_0x3834a7,_0x142520=document[_0x1e37a4(0x20b)](_0x1e37a4(0x153)+_0x479140);if(!_0x142520)return;_0x142520[_0x1e37a4(0x16a)][_0x1e37a4(0xf0)]='none',_0x142520['style']['width']=_0x479140<currentStoryIndex?_0x1e37a4(0x20a):'0%';}),clearTimeout(storyTimer),requestAnimationFrame(()=>{const _0x1efe66=_0x3834a7,_0x3969c2=document[_0x1efe66(0x20b)]('progress-fill-'+currentStoryIndex);_0x3969c2&&(void _0x3969c2[_0x1efe66(0x1ac)],_0x3969c2[_0x1efe66(0x16a)][_0x1efe66(0xf0)]=_0x1efe66(0x109)+STORY_DURATION+_0x1efe66(0xf9),_0x3969c2['style'][_0x1efe66(0x226)]=_0x1efe66(0x20a));}),storyTimer=setTimeout(nextStory,STORY_DURATION);}function nextStory(){const _0x1e0b9e=a0_0x2dfd12,_0x284946=activeStoryUsers[currentStoryUserIndex];if(currentStoryIndex<_0x284946[_0x1e0b9e(0x204)][_0x1e0b9e(0x221)]-0x1)currentStoryIndex++,playCurrentStory();else currentStoryUserIndex<activeStoryUsers[_0x1e0b9e(0x221)]-0x1?(currentStoryUserIndex++,currentStoryIndex=0x0,renderStoryProgressBars(),playCurrentStory()):closeStoryViewer();}function prevStory(){const _0x511be4=a0_0x2dfd12;if(currentStoryIndex>0x0)currentStoryIndex--,playCurrentStory();else currentStoryUserIndex>0x0&&(currentStoryUserIndex--,currentStoryIndex=activeStoryUsers[currentStoryUserIndex][_0x511be4(0x204)][_0x511be4(0x221)]-0x1,renderStoryProgressBars(),playCurrentStory());}function closeStoryViewer(){const _0x3d7a9e=a0_0x2dfd12;clearTimeout(storyTimer),document[_0x3d7a9e(0x20b)]('story-viewer')['style'][_0x3d7a9e(0x218)]=_0x3d7a9e(0x115);}document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x1fd))['addEventListener'](a0_0x2dfd12(0x1d9),closeStoryViewer),document[a0_0x2dfd12(0x20b)]('story-nav-prev')[a0_0x2dfd12(0x1ba)]('click',prevStory),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x1a0))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),nextStory);let selectedStoryFile=null;document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x162))['addEventListener'](a0_0x2dfd12(0x1f7),_0x18faa7=>{const _0xec4e65=a0_0x2dfd12,_0x32d289=_0x18faa7[_0xec4e65(0x157)]['files'][0x0];if(!_0x32d289)return;selectedStoryFile=_0x32d289;const _0x315743=new FileReader();_0x315743[_0xec4e65(0x10e)]=_0x59dc6e=>{const _0x41a155=_0xec4e65;document[_0x41a155(0x20b)](_0x41a155(0x154))[_0x41a155(0x1f0)]='<img\x20src=\x22'+_0x59dc6e[_0x41a155(0x157)][_0x41a155(0x200)]+_0x41a155(0x1c6),document['getElementById']('story-upload-modal')['style'][_0x41a155(0x218)]=_0x41a155(0x1ef);},_0x315743[_0xec4e65(0x1ad)](_0x32d289);}),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x1bf))['addEventListener'](a0_0x2dfd12(0x1d9),()=>{const _0xa2e733=a0_0x2dfd12;document[_0xa2e733(0x20b)]('story-upload-modal')[_0xa2e733(0x16a)][_0xa2e733(0x218)]=_0xa2e733(0x115),document[_0xa2e733(0x20b)](_0xa2e733(0x162))['value']='',selectedStoryFile=null,document[_0xa2e733(0x20b)](_0xa2e733(0x168))[_0xa2e733(0x103)]='';}),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x116))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),async()=>{const _0x5693cb=a0_0x2dfd12;if(!selectedStoryFile||!currentUser)return;const _0x21ae5d=document[_0x5693cb(0x20b)](_0x5693cb(0x116)),_0x4d6238=document[_0x5693cb(0x20b)](_0x5693cb(0x168));_0x4d6238['textContent']='',_0x21ae5d[_0x5693cb(0xea)]=!![],_0x21ae5d['textContent']=_0x5693cb(0x161);const _0x276224=currentUser[_0x5693cb(0x1b2)]?.[_0x5693cb(0x222)]||currentUser['email'],_0x5b1ecb=selectedStoryFile[_0x5693cb(0x1fb)][_0x5693cb(0x128)]('.')[_0x5693cb(0xe3)](),_0x18cb7e=_0x5693cb(0x1bd)+currentUser['id']+'/'+Date['now']()+'.'+_0x5b1ecb,{error:_0xeabae1}=await supabaseClient[_0x5693cb(0x170)]['from'](_0x5693cb(0x1c1))[_0x5693cb(0x212)](_0x18cb7e,selectedStoryFile);if(_0xeabae1){_0x4d6238['textContent']='이미지\x20업로드\x20실패:\x20'+_0xeabae1[_0x5693cb(0x21f)],_0x21ae5d[_0x5693cb(0xea)]=![],_0x21ae5d[_0x5693cb(0x103)]='공유';return;}const {data:_0xdbab2c}=supabaseClient['storage'][_0x5693cb(0x16f)](_0x5693cb(0x1c1))['getPublicUrl'](_0x18cb7e),_0xbbb67=_0xdbab2c['publicUrl'],{error:_0x2e2048}=await supabaseClient[_0x5693cb(0x16f)]('stories')[_0x5693cb(0x149)]([{'user_id':currentUser['id'],'username':_0x276224,'image_url':_0xbbb67}]);_0x21ae5d[_0x5693cb(0xea)]=![],_0x21ae5d[_0x5693cb(0x103)]='공유',_0x2e2048?_0x4d6238['textContent']='스토리\x20등록\x20실패:\x20'+_0x2e2048[_0x5693cb(0x21f)]:(document[_0x5693cb(0x20b)](_0x5693cb(0x18d))['style'][_0x5693cb(0x218)]=_0x5693cb(0x115),document[_0x5693cb(0x20b)](_0x5693cb(0x162))['value']='',selectedStoryFile=null,fetchStories());});let currentChatPartnerId=null,chatRealtimeChannel=null,renderedMessageIds=new Set();document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x1d3))[a0_0x2dfd12(0x1ba)]('click',openDmInbox),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0xfa))['addEventListener']('click',()=>{const _0x2019aa=a0_0x2dfd12;document[_0x2019aa(0x20b)](_0x2019aa(0x184))['style'][_0x2019aa(0x218)]=_0x2019aa(0x115);});async function openDmInbox(){const _0x4cde3d=a0_0x2dfd12;if(!currentUser){showAuth();return;}document['getElementById']('dm-inbox-screen')['style'][_0x4cde3d(0x218)]=_0x4cde3d(0x1ef),await renderConversationList();}async function renderConversationList(){const _0x3b40d8=a0_0x2dfd12,_0x3185f1=document[_0x3b40d8(0x20b)](_0x3b40d8(0xeb));_0x3185f1['innerHTML']=_0x3b40d8(0xf8);const {data:_0x9de30,error:_0xba316b}=await supabaseClient['from']('messages')[_0x3b40d8(0x131)]('*')['or'](_0x3b40d8(0x19a)+currentUser['id']+_0x3b40d8(0x12d)+currentUser['id'])[_0x3b40d8(0x108)](_0x3b40d8(0x179),{'ascending':![]});if(_0xba316b||!_0x9de30||_0x9de30[_0x3b40d8(0x221)]===0x0){_0x3185f1[_0x3b40d8(0x1f0)]=_0x3b40d8(0x1f1);return;}const _0x1504e1=new Map();_0x9de30['forEach'](_0x1c4bfa=>{const _0xea4742=_0x3b40d8,_0x56c7d5=_0x1c4bfa[_0xea4742(0x199)]===currentUser['id']?_0x1c4bfa[_0xea4742(0x15b)]:_0x1c4bfa[_0xea4742(0x199)];if(!_0x1504e1[_0xea4742(0x217)](_0x56c7d5))_0x1504e1[_0xea4742(0x211)](_0x56c7d5,_0x1c4bfa);});const _0x10d1ee=[..._0x1504e1[_0x3b40d8(0x13f)]()],{data:_0x7dd4d8}=await supabaseClient[_0x3b40d8(0x16f)](_0x3b40d8(0x1ae))[_0x3b40d8(0x131)](_0x3b40d8(0x1e1))['in']('id',_0x10d1ee),_0x499576={};(_0x7dd4d8||[])['forEach'](_0x31cce4=>{_0x499576[_0x31cce4['id']]=_0x31cce4;}),_0x3185f1[_0x3b40d8(0x1f0)]=_0x10d1ee[_0x3b40d8(0x1be)](_0xc8ab1a=>{const _0x6ff629=_0x3b40d8,_0x7c0933=_0x1504e1['get'](_0xc8ab1a),_0x184f74=_0x499576[_0xc8ab1a],_0x43e1cd=_0x184f74?.[_0x6ff629(0x21c)]||'https://picsum.photos/100/100?random='+_0xc8ab1a,_0x15a411=_0x184f74?.[_0x6ff629(0x222)]||_0x6ff629(0x1fc),_0x34b8a4=(_0x7c0933[_0x6ff629(0x199)]===currentUser['id']?'나:\x20':'')+_0x7c0933[_0x6ff629(0xf2)];return'\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<div\x20class=\x22dm-conv-item\x22\x20data-partner-id=\x22'+_0xc8ab1a+'\x22>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<img\x20class=\x22dm-conv-avatar\x22\x20src=\x22'+_0x43e1cd+'\x22>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<div\x20class=\x22dm-conv-info\x22>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<span\x20class=\x22dm-conv-username\x22>'+_0x15a411+_0x6ff629(0x188)+escapeHtml(_0x34b8a4)+_0x6ff629(0x165);})[_0x3b40d8(0x18c)]('');}document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0xeb))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),_0x5e9845=>{const _0x4a8a3c=a0_0x2dfd12,_0x13dc90=_0x5e9845['target'][_0x4a8a3c(0x133)](_0x4a8a3c(0x205));if(_0x13dc90)openChatThread(_0x13dc90[_0x4a8a3c(0x148)]['partnerId']);}),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x104))[a0_0x2dfd12(0x1ba)]('click',openDmNewModal),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x15a))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),()=>{const _0x38877a=a0_0x2dfd12;document[_0x38877a(0x20b)](_0x38877a(0x125))['style']['display']=_0x38877a(0x115);});async function openDmNewModal(){const _0x5b1739=a0_0x2dfd12;document[_0x5b1739(0x20b)]('dm-new-modal')[_0x5b1739(0x16a)][_0x5b1739(0x218)]=_0x5b1739(0x1ef);const _0x454d71=document[_0x5b1739(0x20b)]('dm-recipient-list');_0x454d71[_0x5b1739(0x1f0)]=_0x5b1739(0xf8);const [{data:_0x47f423},{data:_0x175162}]=await Promise[_0x5b1739(0x1b0)]([supabaseClient[_0x5b1739(0x16f)]('follows')[_0x5b1739(0x131)](_0x5b1739(0x1e8))['eq'](_0x5b1739(0x101),currentUser['id']),supabaseClient[_0x5b1739(0x16f)](_0x5b1739(0x1f9))[_0x5b1739(0x131)](_0x5b1739(0x101))['eq'](_0x5b1739(0x1e8),currentUser['id'])]),_0x4ee39f=new Set();(_0x47f423||[])[_0x5b1739(0x1ec)](_0x59d2ae=>_0x4ee39f[_0x5b1739(0x142)](_0x59d2ae[_0x5b1739(0x1e8)])),(_0x175162||[])['forEach'](_0x41a05d=>_0x4ee39f[_0x5b1739(0x142)](_0x41a05d['follower_id']));const _0x22aeee=[..._0x4ee39f];if(_0x22aeee[_0x5b1739(0x221)]===0x0){_0x454d71[_0x5b1739(0x1f0)]=_0x5b1739(0x160);return;}const {data:_0x4df566}=await supabaseClient['from'](_0x5b1739(0x1ae))[_0x5b1739(0x131)](_0x5b1739(0x1e1))['in']('id',_0x22aeee);_0x454d71[_0x5b1739(0x1f0)]=(_0x4df566||[])[_0x5b1739(0x1be)](_0x5c9b01=>{const _0x19eaf8=_0x5b1739,_0x2ef6bb=_0x5c9b01['avatar_url']||_0x19eaf8(0x155)+_0x5c9b01['id'];return _0x19eaf8(0x192)+_0x5c9b01['id']+_0x19eaf8(0x1a9)+_0x2ef6bb+'\x22>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<span\x20class=\x22follow-list-username\x22>'+(_0x5c9b01[_0x19eaf8(0x222)]||_0x19eaf8(0x1fc))+'</span>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20</div>';})[_0x5b1739(0x18c)]('');}document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x151))[a0_0x2dfd12(0x1ba)]('click',_0x47fe6f=>{const _0x2c74bc=a0_0x2dfd12,_0x39b564=_0x47fe6f[_0x2c74bc(0x157)][_0x2c74bc(0x133)]('.dm-recipient-item');if(!_0x39b564)return;document[_0x2c74bc(0x20b)](_0x2c74bc(0x125))['style']['display']=_0x2c74bc(0x115),openChatThread(_0x39b564[_0x2c74bc(0x148)][_0x2c74bc(0x136)]);});function escapeHtml(_0x2694a9){const _0x285a38=a0_0x2dfd12,_0x4468fa=document[_0x285a38(0x1b5)](_0x285a38(0x110));return _0x4468fa['textContent']=_0x2694a9,_0x4468fa[_0x285a38(0x1f0)];}function renderChatBubble(_0x53640c){const _0x32ba54=a0_0x2dfd12;if(renderedMessageIds[_0x32ba54(0x217)](_0x53640c['id']))return'';renderedMessageIds[_0x32ba54(0x142)](_0x53640c['id']);const _0x1433fd=_0x53640c[_0x32ba54(0x199)]===currentUser['id'];return _0x32ba54(0x10f)+(_0x1433fd?_0x32ba54(0x216):'theirs')+'\x22>'+escapeHtml(_0x53640c[_0x32ba54(0xf2)])+_0x32ba54(0xed);}async function openChatThread(_0x5d63c2){const _0xa075=a0_0x2dfd12;currentChatPartnerId=_0x5d63c2,renderedMessageIds=new Set(),document[_0xa075(0x20b)]('chat-thread-screen')[_0xa075(0x16a)][_0xa075(0x218)]=_0xa075(0x1ef),document['getElementById'](_0xa075(0x137))[_0xa075(0x1f0)]='',document[_0xa075(0x20b)](_0xa075(0x20d))[_0xa075(0x14d)]='';const {data:_0x2714ff}=await supabaseClient[_0xa075(0x16f)](_0xa075(0x1ae))[_0xa075(0x131)](_0xa075(0x1e1))['eq']('id',_0x5d63c2)[_0xa075(0x1d8)]();document[_0xa075(0x20b)]('chat-partner-username')[_0xa075(0x103)]=_0x2714ff?.[_0xa075(0x222)]||_0xa075(0x1fc),document[_0xa075(0x20b)]('chat-partner-avatar')[_0xa075(0x22f)]=_0x2714ff?.[_0xa075(0x21c)]||'https://picsum.photos/100/100?random='+_0x5d63c2,await loadChatMessages(),subscribeToChatRealtime();}async function loadChatMessages(){const _0x51aae9=a0_0x2dfd12,{data:_0x311799}=await supabaseClient[_0x51aae9(0x16f)]('messages')[_0x51aae9(0x131)]('*')['or'](_0x51aae9(0x143)+currentUser['id']+_0x51aae9(0x12d)+currentChatPartnerId+_0x51aae9(0x16d)+currentChatPartnerId+',receiver_id.eq.'+currentUser['id']+')')[_0x51aae9(0x108)]('created_at',{'ascending':!![]}),_0x242a2d=document[_0x51aae9(0x20b)](_0x51aae9(0x137));_0x242a2d[_0x51aae9(0x1f0)]=(_0x311799||[])[_0x51aae9(0x1be)](_0x3eeceb=>renderChatBubble(_0x3eeceb))['join'](''),_0x242a2d[_0x51aae9(0x1db)]=_0x242a2d[_0x51aae9(0x1d1)];}function subscribeToChatRealtime(){const _0x3f1437=a0_0x2dfd12;chatRealtimeChannel&&(supabaseClient[_0x3f1437(0x20c)](chatRealtimeChannel),chatRealtimeChannel=null),chatRealtimeChannel=supabaseClient[_0x3f1437(0x1af)](_0x3f1437(0x1d4)+currentUser['id']+'-'+currentChatPartnerId)['on']('postgres_changes',{'event':_0x3f1437(0x14c),'schema':_0x3f1437(0x181),'table':_0x3f1437(0x140)},_0x3c2e93=>{const _0x581394=_0x3f1437,_0x338482=_0x3c2e93[_0x581394(0xfe)],_0x190f86=_0x338482[_0x581394(0x199)]===currentUser['id']&&_0x338482[_0x581394(0x15b)]===currentChatPartnerId||_0x338482['sender_id']===currentChatPartnerId&&_0x338482[_0x581394(0x15b)]===currentUser['id'];if(!_0x190f86)return;const _0x55f591=document[_0x581394(0x20b)]('chat-messages');_0x55f591['innerHTML']+=renderChatBubble(_0x338482),_0x55f591[_0x581394(0x1db)]=_0x55f591['scrollHeight'];})[_0x3f1437(0xf7)]();}document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x18f))['addEventListener'](a0_0x2dfd12(0x1d9),()=>{const _0x34e791=a0_0x2dfd12;document['getElementById'](_0x34e791(0x18b))['style'][_0x34e791(0x218)]='none',chatRealtimeChannel&&(supabaseClient[_0x34e791(0x20c)](chatRealtimeChannel),chatRealtimeChannel=null),renderConversationList();}),document['getElementById'](a0_0x2dfd12(0x120))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1d9),sendChatMessage),document[a0_0x2dfd12(0x20b)](a0_0x2dfd12(0x20d))[a0_0x2dfd12(0x1ba)](a0_0x2dfd12(0x1e2),_0x199bca=>{const _0x469a18=a0_0x2dfd12;if(_0x199bca['key']===_0x469a18(0x1de))sendChatMessage();});async function sendChatMessage(){const _0x162a29=a0_0x2dfd12,_0x4b5409=document[_0x162a29(0x20b)](_0x162a29(0x20d)),_0x2727b3=_0x4b5409[_0x162a29(0x14d)][_0x162a29(0x1e3)]();if(!_0x2727b3||!currentChatPartnerId)return;_0x4b5409[_0x162a29(0x14d)]='';const {data:_0x57dc92,error:_0x248010}=await supabaseClient[_0x162a29(0x16f)](_0x162a29(0x140))[_0x162a29(0x149)]([{'sender_id':currentUser['id'],'receiver_id':currentChatPartnerId,'content':_0x2727b3}])['select']();if(_0x248010){alert(_0x162a29(0x147)+_0x248010[_0x162a29(0x21f)]);return;}if(_0x57dc92&&_0x57dc92[0x0]){const _0x4b9388=document[_0x162a29(0x20b)]('chat-messages');_0x4b9388['innerHTML']+=renderChatBubble(_0x57dc92[0x0]),_0x4b9388[_0x162a29(0x1db)]=_0x4b9388[_0x162a29(0x1d1)];}}supabaseClient[a0_0x2dfd12(0x163)][a0_0x2dfd12(0x1cf)]((_0x3dff77,_0x1c21ae)=>{const _0x1ddd24=a0_0x2dfd12;if(_0x1c21ae)currentUser=_0x1c21ae[_0x1ddd24(0x182)];}),checkSession();</script>
+<script>
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW 등록 실패:', err));
+    });
+}
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
   "name": "Feed",
   "short_name": "Feed",
   "description": "친구들과 QR로 연결하는 미니 SNS",
-  "start_url": "./insta-classic.html",
+  "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#fafafa",
   "theme_color": "#ffffff",
